@@ -36,5 +36,7 @@ backend/backups/
 # Local only - real people / internal notes (never commit)
 backend/org_setup.local.json
 *.local.json
+# Client spreadsheets to import (expense heads, approval matrix) - may name real people
+backend/imports/
 FAR-master-data-report.md
 frontend/tsconfig.tsbuildinfo
