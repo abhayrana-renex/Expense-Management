@@ -9,6 +9,7 @@ import {
 import { api } from "../api/client";
 import type { ExpenseSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { BrandMark } from "./Brand";
 import { CommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import { Avatar } from "./ui";
@@ -57,7 +58,7 @@ export function Layout() {
         <button type="button" className="btn btn-ghost btn-sm nav-close" aria-label="Close menu"
           onClick={() => setNav(false)}><X size={16} /></button>
         <div className="brand">
-          <div className="brand-mark">E</div>
+          <BrandMark />
           <div>
             <div className="brand-name">Expense Portal</div>
             <div className="brand-sub">Spend management</div>

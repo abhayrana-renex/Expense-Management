@@ -40,3 +40,6 @@ backend/org_setup.local.json
 backend/imports/
 FAR-master-data-report.md
 frontend/tsconfig.tsbuildinfo
+
+# Company logo and icons (kept out of the public repo; the app falls back to the generic mark)
+frontend/public/brand/

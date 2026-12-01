@@ -10,6 +10,9 @@ import "./styles/app.css";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { ToastProvider } from "./components/ui";
+import { applyBrandIcon } from "./components/Brand";
+
+applyBrandIcon();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } },
