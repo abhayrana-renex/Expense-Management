@@ -5,8 +5,13 @@
 Who is who lives in backend/org_setup.local.json (gitignored - real names never go into the
 repository). Copy backend/org_setup.example.json to start; ORG_SETUP_FILE overrides the path.
 
-Approval matrix (APPROVAL_ROUTING=matrix), the same for every active department. Each chain
-entry approves when the total is above "above" and (if given) at most "up_to":
+Approvers per department: the chain below, except that "department_hods" ({FAR department
+name: username}) gives a department its own L1 HOD; departments not listed keep the chain's L1.
+Expense heads with a delegation matrix (expense_head_limits) take only HOD / CFO / MD from
+these rules, as the head's matrix says. Other heads route by the bands below.
+
+Approval matrix (APPROVAL_ROUTING=matrix). Each chain entry approves when the total is above
+"above" and (if given) at most "up_to":
   Initiator -> PO Process owner -> L1 HOD -> L2 CFO (5,001-50,000) or L3 MD (above 50,000)
   -> FIN Finance check (verifies the full bill; sends it back if wrong) -> payment.
 Payment: Finance schedules -> payment approver (MD) approves -> bank file -> UTR ->
@@ -45,9 +50,9 @@ BACKEND = Path(__file__).resolve().parents[1]
 CONFIG = Path(os.environ.get("ORG_SETUP_FILE") or BACKEND / "org_setup.local.json")
 
 
-def _load_config(path: Path = CONFIG) -> tuple[list, tuple, dict]:
+def _load_config(path: Path = CONFIG) -> tuple[list, tuple, dict, dict]:
     """(PEOPLE [(username, employee code, role)], CHAIN ((level, username, above, up_to)),
-    REPLACED). up_to is None for no upper limit."""
+    REPLACED, DEPARTMENT_HODS {department name: username}). up_to None = no upper limit."""
     if not path.exists():
         raise SystemExit(
             f"{path} not found. Copy backend/org_setup.example.json to "
@@ -65,15 +70,19 @@ def _load_config(path: Path = CONFIG) -> tuple[list, tuple, dict]:
         for c in cfg["chain"]
     )
     names = {p[0] for p in people}
-    missing = [c[1] for c in chain if c[1] not in names]
+    hods = {str(k).strip().upper(): v for k, v in (cfg.get("department_hods") or {}).items()}
+    missing = [c[1] for c in chain if c[1] not in names] + [
+        u for u in hods.values() if u not in names
+    ]
     if missing:
-        raise SystemExit(f"Chain names people not in 'people': {missing}")
-    return people, chain, dict(cfg.get("replaced") or {})
+        raise SystemExit(f"Chain / department_hods name people not in 'people': {missing}")
+    return people, chain, dict(cfg.get("replaced") or {}), hods
 
 
 PEOPLE: list = []
 CHAIN: tuple = ()
 REPLACED: dict = {}
+DEPARTMENT_HODS: dict = {}
 
 
 def _audit(db: Session, actor: User | None, action: str, entity: str, eid, details: dict):
@@ -122,7 +131,7 @@ def _users(db: Session, actor: User | None, branch: Branch) -> dict[str, User]:
             user = User(
                 username=username,
                 password_hash=hash_password(settings.SEED_DEMO_PASSWORD),
-                must_change_password=False,
+                must_change_password=True,  # a shared first password: each person sets their own
                 branch_id=branch.id,
             )
             db.add(user)
@@ -150,11 +159,18 @@ def _users(db: Session, actor: User | None, branch: Branch) -> dict[str, User]:
 
 def _rules(db: Session, actor: User | None, users: dict[str, User], levels) -> int:
     changed = 0
-    for dept in db.execute(select(Department).where(Department.is_active)).scalars():
+    depts = list(db.execute(select(Department).where(Department.is_active)).scalars())
+    unknown = set(DEPARTMENT_HODS) - {d.name.upper() for d in depts}
+    if unknown:
+        raise SystemExit(f"department_hods names departments not active in FAR: {sorted(unknown)}")
+    for dept in depts:
         want = {
             code: (users[who], Decimal(above), Decimal(up_to) if up_to else None)
             for code, who, above, up_to in CHAIN
         }
+        hod = DEPARTMENT_HODS.get(dept.name.upper())
+        if hod and "L1" in want:
+            want["L1"] = (users[hod], *want["L1"][1:])
         current = list(
             db.execute(
                 select(ApprovalRule).where(
@@ -261,8 +277,8 @@ def _reassign_in_flight(db: Session, actor: User | None, users: dict[str, User])
 
 
 def main() -> None:
-    global PEOPLE, CHAIN, REPLACED
-    PEOPLE, CHAIN, REPLACED = _load_config()
+    global PEOPLE, CHAIN, REPLACED, DEPARTMENT_HODS
+    PEOPLE, CHAIN, REPLACED, DEPARTMENT_HODS = _load_config()
     if settings.is_production:
         raise SystemExit("Refusing to run the set-up when APP_ENV=production")
     if not settings.SEED_DEMO_PASSWORD:

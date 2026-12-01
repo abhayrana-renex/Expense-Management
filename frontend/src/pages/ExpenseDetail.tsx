@@ -262,7 +262,7 @@ export function ExpenseDetail() {
             <div className="card kpi"><div className="kpi-label">Total claim</div>
               <div className="kpi-value">{inr(e.total_amount)}</div>
               <div className="kpi-foot">{inr(e.total_taxable)} + GST {inr(e.total_tax)}</div></div>
-            <div className="card kpi"><div className="kpi-label">Category</div>
+            <div className="card kpi"><div className="kpi-label">Expense head</div>
               <div className="kpi-value" style={{ fontSize: 16 }}>{e.expense_type.name}</div>
               <div className="kpi-foot">{e.department.name}</div></div>
             <div className="card kpi"><div className="kpi-label">Submitted</div>

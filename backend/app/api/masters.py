@@ -22,8 +22,10 @@ from app.schemas.masters import (
     ApprovalRuleUpdate,
     BillMonthOut,
     BillMonthUpdate,
+    DelegationIn,
+    ExpenseTypeOut,
 )
-from app.services import config_service, master_service
+from app.services import config_service, delegation_service, master_service
 from app.services.master_service import MasterSpec
 from app.utils.pagination import page_params, paginate
 
@@ -155,6 +157,29 @@ def _register(spec: MasterSpec) -> None:
 
 for _spec in master_service.MASTERS.values():
     _register(_spec)
+
+
+# ---------- Delegation matrix per expense head (local) ----------
+
+
+@router.put(
+    "/expense-types/{type_id}/delegation",
+    response_model=ExpenseTypeOut,
+    tags=["Masters: Expense type"],
+    summary="Set an expense head's delegation matrix (HOD / CFO / MD)",
+    description="One entry per approval level; levels left out keep their cell. Route: levels "
+    "in rank order, NIL / NA left out; each approves in turn, stopping at the first LIMIT "
+    "that covers the total or the first POLICY level; ACTUAL never stops. Changes never "
+    "rewrite a cell: the old one is deactivated and audited. Claims already submitted keep "
+    "their route.",
+)
+def set_delegation(
+    type_id: int,
+    body: DelegationIn,
+    actor: Principal = Depends(manage_rules),
+    db: Session = Depends(get_db),
+) -> Any:
+    return delegation_service.update(db, actor, type_id, body)
 
 
 # ---------- Bill months (local) ----------

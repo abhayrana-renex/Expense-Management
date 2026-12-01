@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Banknote, BarChart3, CheckSquare, ChevronDown, Database, FileText, Home, KeyRound, KeySquare,
   Landmark, LogOut, Menu, Plus,
-  Receipt, Search, ShieldCheck, SlidersHorizontal, Users, X,
+  Receipt, Search, ShieldCheck, SlidersHorizontal, Table2, Users, X,
 } from "lucide-react";
 import { api } from "../api/client";
 import type { ExpenseSummary } from "../api/types";
@@ -97,6 +97,10 @@ export function Layout() {
         {can("approval_rule.manage") && (
           <NavLink to="/admin/rules" className="nav-link">
             <SlidersHorizontal size={16} />Approval policies</NavLink>
+        )}
+        {can("approval_rule.manage") && (
+          <NavLink to="/admin/delegation" className="nav-link">
+            <Table2 size={16} />Delegation matrix</NavLink>
         )}
         {can("audit.read") && (
           <NavLink to="/admin/audit" className="nav-link"><ShieldCheck size={16} />Audit log</NavLink>

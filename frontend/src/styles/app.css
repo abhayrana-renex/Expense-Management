@@ -183,7 +183,7 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
 .field > label { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-700);
   display: flex; align-items: center; min-height: 20px; white-space: nowrap; overflow: hidden; }
 .field > label .conf { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tax-grid .conf-src { display: none; } /* narrow amount boxes: ✓ / check / verify only */
+.tax-grid .conf-src { display: none; } /* narrow amount boxes: âœ“ / check / verify only */
 .field .hint { font-size: var(--fs-xs); color: var(--ink-400); }
 .input, .select, .textarea {
   height: 32px; border: 1px solid var(--line-strong); border-radius: var(--r-md);
@@ -903,3 +903,9 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 9px 12px; align-items: start; }
 @media (max-width: 600px) { .field-trio { grid-template-columns: minmax(0, 1fr); } }
+/* The chosen expense head's delegation matrix, one line under Expense head / Department / Branch. */
+.delegation-line { grid-column: 1 / -1; margin-top: -2px; line-height: 1.5; }
+
+/* Delegation matrix: a section of the sheet (A. Utility Expenses ...) as a row across the table. */
+.tbl tr.group-row td { background: var(--grey-50); color: var(--ink-700); font-size: 12px;
+  text-transform: uppercase; letter-spacing: .03em; padding-top: 8px; padding-bottom: 8px; }

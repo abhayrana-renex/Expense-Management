@@ -13,6 +13,13 @@ Two policies (setting APPROVAL_ROUTING):
 Maker is never the checker: if the chosen approver is the submitter, that level is
 SKIPPED. In band and chain the expense then goes to the next higher level's approver; in
 matrix the next level on the route simply takes it (nothing is added), unless none is left.
+
+Expense heads with a delegation matrix (expense_head_limits) override all of the above,
+whatever APPROVAL_ROUTING says. The levels are walked in rank order (HOD -> CFO -> MD):
+NIL / NA levels are left out; every other level approves in turn and the walk stops at the
+first LIMIT that covers the total, or at the first POLICY level. ACTUAL never stops it, so
+Actual / Actual / Actual means all three. Who approves at a level is the department's
+approval rule for that level (the department's own HOD); its amount band is not used.
 """
 
 from dataclasses import dataclass
@@ -23,8 +30,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.models import ApprovalRule, Expense
+from app.models import ApprovalRule, Expense, ExpenseHeadLimit
 from app.schemas.common import money_str
+from app.services.delegation_service import basis_text, inr
+
+OFF_ROUTE = ("NIL", "NA")
 
 
 @dataclass
@@ -32,6 +42,13 @@ class PlannedStep:
     rule: ApprovalRule
     status: str  # PENDING for the first, WAITING for the rest, SKIPPED for self-approval
     note: str | None = None
+    head: ExpenseHeadLimit | None = None  # the delegation-matrix cell behind this step
+
+    @property
+    def approval_limit(self) -> Decimal | None:
+        if self.head is not None:
+            return self.head.limit_amount
+        return self.rule.approval_limit
 
 
 def _rules_for(db: Session, expense: Expense) -> list[ApprovalRule]:
@@ -65,6 +82,9 @@ def _limit_text(rule: ApprovalRule) -> str:
 
 def plan_route(db: Session, expense: Expense) -> list[PlannedStep]:
     """Return the ordered steps, or raise a routing error the submitter can act on."""
+    head_limits = expense.expense_type.limits if expense.expense_type else []
+    if head_limits:
+        return _head_route(db, expense, head_limits)
     total: Decimal = expense.total_amount
     chosen = _rules_for(db, expense)
     dept = expense.department.name if expense.department else expense.department_id
@@ -156,6 +176,109 @@ def _with_maker_checker(
             steps.append(PlannedStep(substitute, "WAITING", f"Escalated from {rule.level.code}"))
 
     steps.sort(key=lambda s: s.rule.level.rank)
+    active = [s for s in steps if s.status == "WAITING"]
+    if not active:
+        raise AppError(422, "NO_INDEPENDENT_APPROVER", "No independent approver available")
+    active[0].status = "PENDING"
+    return steps
+
+
+# ---------- Delegation matrix per expense head ----------
+
+
+def _head_cells(expense: Expense, cells: list[ExpenseHeadLimit]) -> list[ExpenseHeadLimit]:
+    """The levels that approve this total, in order (see the module docstring)."""
+    total: Decimal = expense.total_amount
+    head = expense.expense_type.name
+    on = sorted(
+        (c for c in cells if c.mode not in OFF_ROUTE and c.level.is_active),
+        key=lambda c: c.level.rank,
+    )
+    if not on:
+        raise AppError(
+            422,
+            "NO_APPROVAL_MAPPING",
+            f"No one in the portal may approve '{head}' (NIL / NA at every level of the "
+            "delegation matrix)",
+        )
+    route: list[ExpenseHeadLimit] = []
+    for cell in on:
+        route.append(cell)
+        if cell.mode == "POLICY" or (cell.mode == "LIMIT" and total <= cell.limit_amount):
+            return route
+    last = route[-1]
+    if last.mode == "LIMIT" and total > last.limit_amount:
+        raise AppError(
+            422,
+            "AMOUNT_EXCEEDS_APPROVAL_LIMIT",
+            f"Total ₹{inr(total)} is above the highest delegated limit for '{head}' "
+            f"({last.level.name} up to ₹{inr(last.limit_amount)}); it needs approval outside "
+            "the delegation matrix",
+        )
+    return route
+
+
+def _head_route(db: Session, expense: Expense, cells: list[ExpenseHeadLimit]) -> list[PlannedStep]:
+    dept = expense.department.name if expense.department else expense.department_id
+    rules = {r.level_id: r for r in _rules_for(db, expense)}
+
+    def rule_for(cell: ExpenseHeadLimit) -> ApprovalRule:
+        rule = rules.get(cell.level_id)
+        if rule is None:
+            raise AppError(
+                422,
+                "NO_APPROVAL_MAPPING",
+                f"No {cell.level.name} approver is set for department '{dept}'",
+            )
+        if not rule.approver.is_active:
+            raise AppError(
+                422, "APPROVER_INACTIVE", f"The {cell.level.code} approver for '{dept}' is inactive"
+            )
+        return rule
+
+    route = _head_cells(expense, cells)
+    steps = [PlannedStep(rule_for(c), "WAITING", basis_text(c), head=c) for c in route]
+    # One person holding two levels in a row (e.g. HOD of Finance is also the CFO) approves
+    # once, at the higher level.
+    for lower, higher in zip(steps, steps[1:], strict=False):
+        if lower.rule.approver_id == higher.rule.approver_id:
+            lower.status, lower.note = "SKIPPED", f"Approves as {higher.rule.level.code}"
+    # Maker is never the checker. If no higher level is left on the route, the claim goes to
+    # the next level that holds authority for this head.
+    owner = expense.owner_id
+    own = [s for s in steps if s.status == "WAITING" and s.rule.approver_id == owner]
+    for s in own:
+        s.status, s.note = "SKIPPED", "Approver is the submitter"
+    if own:
+        top = max(s.rule.level.rank for s in own)
+        if not any(s.status == "WAITING" and s.rule.level.rank > top for s in steps):
+            used = {c.level_id for c in route}
+            nxt = next(
+                (
+                    c
+                    for c in sorted(cells, key=lambda c: c.level.rank)
+                    if c.mode not in OFF_ROUTE
+                    and c.level.is_active
+                    and c.level.rank > top
+                    and c.level_id not in used
+                    and c.level_id in rules
+                    and rules[c.level_id].approver_id != owner
+                    and rules[c.level_id].approver.is_active
+                ),
+                None,
+            )
+            if nxt is None:
+                raise AppError(
+                    422,
+                    "NO_INDEPENDENT_APPROVER",
+                    f"No approver above you holds authority for '{expense.expense_type.name}' "
+                    f"in '{dept}'",
+                )
+            steps.append(
+                PlannedStep(
+                    rules[nxt.level_id], "WAITING", f"Escalated: {basis_text(nxt)}", head=nxt
+                )
+            )
     active = [s for s in steps if s.status == "WAITING"]
     if not active:
         raise AppError(422, "NO_INDEPENDENT_APPROVER", "No independent approver available")

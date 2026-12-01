@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.schemas.common import Money, ORMModel, Ref, UserRef
 
@@ -161,17 +161,68 @@ class LocalOut(ORMModel):
 class ExpenseTypeIn(_Code):
     description: str | None = Field(None, max_length=255)
     requires_bill: bool = True
+    head_group: str | None = Field(None, max_length=100, examples=["Utility Expenses"])
+    sort_order: int | None = Field(None, ge=0, le=99999)
 
 
 class ExpenseTypeUpdate(_Trim):
     name: str | None = Field(None, min_length=1, max_length=150)
     description: str | None = Field(None, max_length=255)
     requires_bill: bool | None = None
+    head_group: str | None = Field(None, max_length=100)
+    sort_order: int | None = Field(None, ge=0, le=99999)
+
+
+HeadLimitMode = Literal["LIMIT", "ACTUAL", "POLICY", "NIL", "NA"]
+
+
+class HeadLimitOut(ORMModel):
+    level_id: int
+    level: "ApprovalLevelOut"
+    mode: HeadLimitMode
+    limit_amount: Money | None
+    basis_text: str | None = Field(description="Policy wording, e.g. 'As per Policy'")
 
 
 class ExpenseTypeOut(LocalOut):
     description: str | None
     requires_bill: bool
+    head_group: str | None
+    sort_order: int | None
+    limits: list[HeadLimitOut] = Field(
+        default_factory=list,
+        description="Delegation matrix (HOD / CFO / MD) in level order. Empty = routed by the "
+        "department's amount bands.",
+    )
+
+    @field_validator("limits")
+    @classmethod
+    def by_rank(cls, v: list[HeadLimitOut]) -> list[HeadLimitOut]:
+        return sorted(v, key=lambda c: c.level.rank)
+
+
+class HeadLimitIn(BaseModel):
+    level_id: int
+    mode: HeadLimitMode = Field(
+        description="LIMIT up to limit_amount (then on to the next level); ACTUAL any amount "
+        "(still goes on); POLICY as per policy (this level is final); NIL / NA not on the route"
+    )
+    limit_amount: Money | None = None
+    basis_text: str | None = Field(None, max_length=100)
+
+    @model_validator(mode="after")
+    def amount_matches_mode(self) -> "HeadLimitIn":
+        if self.mode == "LIMIT" and (self.limit_amount is None or self.limit_amount <= 0):
+            raise ValueError("A LIMIT needs a limit_amount above zero")
+        if self.mode != "LIMIT" and self.limit_amount is not None:
+            raise ValueError("Only a LIMIT has a limit_amount")
+        return self
+
+
+class DelegationIn(BaseModel):
+    limits: list[HeadLimitIn] = Field(
+        min_length=1, description="One entry per approval level; levels left out are unchanged"
+    )
 
 
 class BillMonthOut(ORMModel):
@@ -233,3 +284,7 @@ class ApprovalRuleOut(ORMModel):
     expense_type: Ref | None = None
     level: Ref | None = None
     approver: UserRef | None = None
+
+
+HeadLimitOut.model_rebuild()
+ExpenseTypeOut.model_rebuild()

@@ -17,7 +17,24 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("verify-audit", help="Verify the audit log hash chain")
     exp = sub.add_parser("export-openapi", help="Write the OpenAPI contract to a file")
     exp.add_argument("--out", default="../docs/openapi.json")
+    imp = sub.add_parser(
+        "import-delegation",
+        help="Import expense heads + delegation matrix from the company sheet (.xlsx / .csv)",
+    )
+    imp.add_argument("file", help="e.g. imports/delegation_matrix.xlsx (keep it in imports/)")
+    imp.add_argument(
+        "--levels", default="L1,L2,L3", help="Level codes of the value columns, in order"
+    )
+    imp.add_argument("--apply", action="store_true", help="Save (default: dry run)")
+    imp.add_argument(
+        "--deactivate-others",
+        action="store_true",
+        help="Deactivate active heads that are not on the sheet",
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "import-delegation":
+        return _import_delegation(args)
 
     if args.command == "export-openapi":
         from app.main import app
@@ -46,6 +63,36 @@ def main(argv: list[str] | None = None) -> int:
             result = audit_service.verify_chain(db)
             print(json.dumps(result))
             return 0 if result["valid"] else 1
+    return 0
+
+
+def _import_delegation(args: argparse.Namespace) -> int:
+    from sqlalchemy import select
+
+    from app.core.config import settings
+    from app.models import User
+    from app.services import delegation_import
+
+    with SessionLocal() as db:
+        actor = (
+            db.execute(select(User).where(User.username == settings.SEED_ADMIN_USERNAME.lower()))
+            .unique()
+            .scalar_one_or_none()
+        )
+        try:
+            report = delegation_import.run(
+                db,
+                Path(args.file),
+                [c.strip().upper() for c in args.levels.split(",") if c.strip()],
+                args.apply,
+                args.deactivate_others,
+                actor,
+            )
+        except ValueError as err:
+            db.rollback()
+            print(err, file=sys.stderr)
+            return 1
+    print("\n".join(report))
     return 0
 
 

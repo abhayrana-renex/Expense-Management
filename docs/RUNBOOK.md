@@ -104,3 +104,23 @@ approver can never be the claimant or the person who scheduled it.
 * Paid list: `GET /api/payments/paid-export` (finance: all; initiators: their own).
 * General ledger: `GET /api/payments/general-ledger` (ledger.export) - JV on approval
   (Dr expense head + input GST, Cr payee) and PV on payment (Dr payee, Cr bank, UTR).
+
+## Expense heads, delegation matrix and department HODs (from 2026-12-01)
+
+1. Put the company's delegation sheet in `backend/imports/` (gitignored - it is company data).
+   Layout: a header row with `S No | Item | <HOD> | <CFO> | <MD>`, section rows such as
+   `A. Utility Expenses`, then one row per head. Cells: `25,000`, `Actual(s)`, `NIL`, `NA`,
+   `As per ...`.
+2. Dry run, read the report, then save (with `--deactivate-others`, heads not on the sheet are
+   switched off; past claims keep theirs):
+   ```powershell
+   .\venv\Scripts\python.exe -m app.cli import-delegation imports\<sheet>.xlsx --deactivate-others
+   .\venv\Scripts\python.exe -m app.cli import-delegation imports\<sheet>.xlsx --deactivate-others --apply
+   ```
+   Running it again changes nothing unless the sheet changed. Single edits: Admin -> Delegation
+   matrix.
+3. Department HODs: `department_hods` ({FAR department name: username}) in
+   `org_setup.local.json`, each HOD listed under `people` with role APPROVER. Then
+   `$env:SEED_DEMO_PASSWORD = '<first password>'; .\venv\Scripts\python.exe -m app.setup_it_finance`.
+   New logins must change that password at first sign-in. Departments not listed keep the
+   chain's L1 HOD.

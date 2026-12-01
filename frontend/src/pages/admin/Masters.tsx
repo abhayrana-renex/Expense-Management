@@ -36,8 +36,9 @@ const MASTERS: MasterDef[] = [
     cols: [{ key: "employee_code", label: "Employee code" }, { key: "name", label: "Name" },
       { key: "department_id", label: "Department", kind: "department" },
       { key: "email", label: "Email" }] },
-  { key: "expense-types", label: "Categories", singular: "category", shared: false, sort: "name",
+  { key: "expense-types", label: "Expense heads", singular: "expense head", shared: false, sort: "name",
     cols: [{ key: "code", label: "Code" }, { key: "name", label: "Name" },
+      { key: "head_group", label: "Section", hint: "Section of the delegation sheet, e.g. Utility Expenses" },
       { key: "description", label: "Description" },
       { key: "requires_bill", label: "Bill required", kind: "bool" }] },
 ];

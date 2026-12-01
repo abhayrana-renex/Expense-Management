@@ -79,6 +79,10 @@
       "above": "0.00"
     }
   ],
+  "department_hods": {
+    "FINANCE AND ACCOUNTS": "l2_cfo",
+    "INFORMATION TECHNOLOGY": "l1_hod"
+  },
   "replaced": {},
   "private_terms": []
 }

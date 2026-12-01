@@ -120,8 +120,8 @@ MASTERS: dict[str, MasterSpec] = {
             s.ExpenseTypeUpdate,
             s.ExpenseTypeOut,
             shared=False,
-            search_fields=("code", "name"),
-            sort_fields=("name", "code", "created_at"),
+            search_fields=("code", "name", "head_group"),
+            sort_fields=("sort_order", "name", "code", "created_at"),
             uniques=(Unique("code"),),
         ),
     )

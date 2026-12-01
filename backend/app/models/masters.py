@@ -91,6 +91,8 @@ class CostCentre(IdMixin, TimestampMixin, Base):
 
 
 class ExpenseType(IdMixin, TimestampMixin, Base):
+    """An expense head (shown as "Expense head"; older screens said "category")."""
+
     __tablename__ = "expense_types"
 
     code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
@@ -99,7 +101,18 @@ class ExpenseType(IdMixin, TimestampMixin, Base):
     requires_bill: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
+    # Section and order of the delegation sheet, e.g. "Utility Expenses", 1.
+    head_group: Mapped[str | None] = mapped_column(String(100))
+    sort_order: Mapped[int | None] = mapped_column(Integer)
     is_active: Mapped[bool] = _active()
+
+    # The live delegation matrix for this head (one row per approval level).
+    limits: Mapped[list["ExpenseHeadLimit"]] = relationship(
+        lazy="selectin",
+        primaryjoin="and_(ExpenseHeadLimit.expense_type_id == ExpenseType.id, "
+        "ExpenseHeadLimit.is_active)",
+        viewonly=True,
+    )
 
 
 class BillMonth(IdMixin, TimestampMixin, Base):
@@ -167,6 +180,52 @@ class ApprovalRule(IdMixin, TimestampMixin, Base):
     expense_type: Mapped[ExpenseType | None] = relationship(lazy="joined")
     level: Mapped[ApprovalLevel] = relationship(lazy="joined")
     approver: Mapped["User"] = relationship(lazy="joined")  # noqa: F821
+
+
+HEAD_LIMIT_MODES = ("LIMIT", "ACTUAL", "POLICY", "NIL", "NA")
+
+
+class ExpenseHeadLimit(IdMixin, TimestampMixin, Base):
+    """Delegation matrix cell: how far one approval level may approve one expense head.
+
+    LIMIT  - approves up to limit_amount; above it the claim goes on to the next level.
+    ACTUAL - approves any amount, and the claim still goes on to the next level.
+    POLICY - "As per Policy / Computed Liability / Fee & ROI Grid": this level is final.
+    NIL/NA - not on the route.
+    Who the approver is comes from the department's approval rule for the level.
+    Never edited in place: a change deactivates this row and adds a new one.
+    """
+
+    __tablename__ = "expense_head_limits"
+    __table_args__ = (
+        CheckConstraint("mode IN ('LIMIT', 'ACTUAL', 'POLICY', 'NIL', 'NA')", name="mode_valid"),
+        CheckConstraint(
+            "(mode = 'LIMIT') = (limit_amount IS NOT NULL) "
+            "AND (limit_amount IS NULL OR limit_amount > 0)",
+            name="limit_matches_mode",
+        ),
+        Index(
+            "uq_expense_head_limits_type_level",
+            "expense_type_id",
+            "level_id",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+    )
+
+    expense_type_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("expense_types.id"), nullable=False, index=True
+    )
+    level_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("approval_levels.id"), nullable=False
+    )
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    limit_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    basis_text: Mapped[str | None] = mapped_column(String(100))  # "As per Policy approved by CEO"
+    is_active: Mapped[bool] = _active()
+    created_by_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+
+    level: Mapped[ApprovalLevel] = relationship(lazy="joined")
 
 
 Index(

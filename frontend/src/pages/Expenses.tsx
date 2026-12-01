@@ -76,7 +76,7 @@ export function Expenses() {
             onKeyDown={(e) => e.key === "Enter" && set("q", e.currentTarget.value)} />
           <Select className="select" value={typeId} onChange={(e) => { setTypeId(e.target.value);
             setPage(1); }} aria-label="Expense type">
-            <option value="">All categories</option>
+            <option value="">All expense heads</option>
             {types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
           <input className="input" type="date" value={from} aria-label="From date"
@@ -97,7 +97,7 @@ export function Expenses() {
           <div className="table-wrap">
             <table className="tbl">
               <thead><tr>
-                <th>Expense</th>{wide && <th>Employee</th>}<th>Category</th><th>Date</th>
+                <th>Expense</th>{wide && <th>Employee</th>}<th>Expense head</th><th>Date</th>
                 <th>Status</th><th>Pending with</th><th className="num">Amount</th>
               </tr></thead>
               <tbody>

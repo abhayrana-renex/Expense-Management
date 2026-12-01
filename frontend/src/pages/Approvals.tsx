@@ -114,7 +114,7 @@ export function Approvals() {
             <thead><tr>
               <th className="check"><input type="checkbox" checked={allPicked} aria-label="Select all"
                 onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))} /></th>
-              <th>Employee</th><th>Expense</th><th>Category</th><th>Submitted</th>
+              <th>Employee</th><th>Expense</th><th>Expense head</th><th>Submitted</th>
               <th>Level</th><th>Waiting</th><th className="num">Amount</th></tr></thead>
             <tbody>{rows.map((e) => (
               <tr key={e.id} className={`clickable ${picked.has(e.id) ? "selected" : ""}`}

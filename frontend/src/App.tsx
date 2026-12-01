@@ -17,6 +17,7 @@ import { Audit } from "./pages/admin/Audit";
 import { BankApprovals } from "./pages/admin/BankApprovals";
 import { Masters } from "./pages/admin/Masters";
 import { Rules } from "./pages/admin/Rules";
+import { Delegation } from "./pages/admin/Delegation";
 import { Users } from "./pages/admin/Users";
 import { VendorDetail } from "./pages/admin/VendorDetail";
 
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="masters/vendors/:id" element={<Protected permission="master.read"><VendorDetail /></Protected>} />
         <Route path="admin/bank-approvals" element={<Protected permission="vendor_bank.approve"><BankApprovals /></Protected>} />
         <Route path="admin/rules" element={<Protected permission="approval_rule.manage"><Rules /></Protected>} />
+        <Route path="admin/delegation" element={<Protected permission="approval_rule.manage"><Delegation /></Protected>} />
         <Route path="admin/audit" element={<Protected permission="audit.read"><Audit /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -115,6 +115,22 @@ and body returns the original response; the same key with a different body → 4
 `POST /expenses/{id}/validate` also returns `route[]` - who approves at each level, in order,
 and each level's approval limit - so the person sees it before submitting.
 
+## Expense heads and the delegation matrix
+`GET /masters/expense-types` returns each expense head with `head_group` (section of the
+company's delegation sheet), `sort_order` and `limits[]`: one cell per level (HOD / CFO / MD)
+with `mode` LIMIT (`limit_amount`), ACTUAL, POLICY (`basis_text`), NIL or NA.
+A head with a matrix is routed by it, whatever `APPROVAL_ROUTING` says: levels in rank order,
+NIL / NA left out, each approves in turn, stopping at the first LIMIT that covers the total or at
+the first POLICY level; ACTUAL never stops (Actual / Actual / Actual = all three). The approver
+at a level is the claim department's approval rule for that level (its amounts are not used).
+A total above the last limit -> `AMOUNT_EXCEEDS_APPROVAL_LIMIT`; NIL / NA everywhere ->
+`NO_APPROVAL_MAPPING`. One person at two consecutive levels approves once (the lower step is
+SKIPPED); the submitter's own level is SKIPPED and, if nobody above is left, the next level that
+holds authority for the head takes it.
+`PUT /masters/expense-types/{id}/delegation` (approval_rule.manage) sets cells; an old cell is
+deactivated, never overwritten, and the change is audited (`EXPENSE_HEAD_LIMITS_CHANGED`).
+Bulk load: `python -m app.cli import-delegation <sheet.xlsx|.csv> [--apply] [--deactivate-others]`.
+
 ## Roles & rights
 - `GET /permissions` - every permission with its module and the data scopes it supports.
 - `GET /roles` (user.manage) - roles, rights (permission -> scope) and active user counts.

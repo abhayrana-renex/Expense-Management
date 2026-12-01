@@ -19,6 +19,7 @@ const PAGES: { label: string; to: string; permission?: string; words: string }[]
   { label: "Roles & rights", to: "/admin/roles", permission: "user.manage", words: "permissions access" },
   { label: "Master data", to: "/admin/masters", permission: "master.manage", words: "vendors branches departments gst" },
   { label: "Approval policies", to: "/admin/rules", permission: "approval_rule.manage", words: "rules limits matrix process owner hod cfo md finance" },
+  { label: "Delegation matrix", to: "/admin/delegation", permission: "approval_rule.manage", words: "expense heads limits hod cfo md actual nil policy doa" },
   { label: "Audit log", to: "/admin/audit", permission: "audit.read", words: "history trail" },
   { label: "Change password", to: "/account/password", words: "password security" },
 ];

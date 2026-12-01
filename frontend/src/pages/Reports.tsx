@@ -84,7 +84,7 @@ export function Reports() {
             {branches.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
           <Select className="select" value={f.expense_type_id}
             onChange={(e) => set("expense_type_id", e.target.value)}>
-            <option value="">All categories</option>
+            <option value="">All expense heads</option>
             {types.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
         </div>
         {report.isLoading ? <Skeleton rows={8} /> : !report.data?.data.rows.length

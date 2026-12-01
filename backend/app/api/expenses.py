@@ -270,7 +270,7 @@ def validate_expense(
                     "approver": s.rule.approver.full_name,
                     "status": s.status,
                     "note": s.note,
-                    "approval_limit": s.rule.approval_limit,
+                    "approval_limit": s.approval_limit,
                 }
                 for s in routing_service.plan_route(db, expense)
             ]

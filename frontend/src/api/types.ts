@@ -206,6 +206,18 @@ export interface MasterRow {
   [key: string]: unknown;
 }
 
+/** Delegation matrix cell: how far one level (HOD / CFO / MD) may approve an expense head. */
+export type HeadLimitMode = "LIMIT" | "ACTUAL" | "POLICY" | "NIL" | "NA";
+export interface HeadLimit {
+  level_id: number; level: ApprovalLevel; mode: HeadLimitMode;
+  limit_amount: Money | null; basis_text: string | null;
+}
+/** An expense head (expense type) with its section on the sheet and its matrix. */
+export interface ExpenseHead extends MasterRow {
+  code: string; description: string | null; requires_bill: boolean;
+  head_group: string | null; sort_order: number | null; limits: HeadLimit[];
+}
+
 export interface BillMonth { id: number; code: string; label: string; is_open: boolean;
   financial_year: string }
 export interface ApprovalLevel { id: number; code: string; name: string; rank: number }

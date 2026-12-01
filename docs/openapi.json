@@ -1662,55 +1662,6 @@
         "title": "DecisionIn",
         "type": "object"
       },
-      "DelegationIn": {
-        "properties": {
-          "approver_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Admins only: delegate someone else's",
-            "title": "Approver Id"
-          },
-          "delegate_id": {
-            "title": "Delegate Id",
-            "type": "integer"
-          },
-          "ends_on": {
-            "format": "date",
-            "title": "Ends On",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "starts_on": {
-            "format": "date",
-            "title": "Starts On",
-            "type": "string"
-          }
-        },
-        "required": [
-          "delegate_id",
-          "starts_on",
-          "ends_on"
-        ],
-        "title": "DelegationIn",
-        "type": "object"
-      },
       "DelegationOut": {
         "properties": {
           "approver": {
@@ -3778,6 +3729,21 @@
             ],
             "title": "Description"
           },
+          "head_group": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Utility Expenses"
+            ],
+            "title": "Head Group"
+          },
           "name": {
             "maxLength": 150,
             "minLength": 1,
@@ -3788,6 +3754,19 @@
             "default": true,
             "title": "Requires Bill",
             "type": "boolean"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "maximum": 99999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           }
         },
         "required": [
@@ -3814,6 +3793,17 @@
             ],
             "title": "Description"
           },
+          "head_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Group"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -3821,6 +3811,14 @@
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
+          },
+          "limits": {
+            "description": "Delegation matrix (HOD / CFO / MD) in level order. Empty = routed by the department's amount bands.",
+            "items": {
+              "$ref": "#/components/schemas/HeadLimitOut"
+            },
+            "title": "Limits",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -3833,6 +3831,17 @@
           "shared_with": {
             "title": "Shared With",
             "type": "null"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           }
         },
         "required": [
@@ -3841,7 +3850,9 @@
           "name",
           "is_active",
           "description",
-          "requires_bill"
+          "requires_bill",
+          "head_group",
+          "sort_order"
         ],
         "title": "ExpenseTypeOut",
         "type": "object"
@@ -3859,6 +3870,18 @@
               }
             ],
             "title": "Description"
+          },
+          "head_group": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Group"
           },
           "name": {
             "anyOf": [
@@ -3883,6 +3906,19 @@
               }
             ],
             "title": "Requires Bill"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "maximum": 99999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           }
         },
         "title": "ExpenseTypeUpdate",
@@ -4502,6 +4538,121 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HeadLimitIn": {
+        "properties": {
+          "basis_text": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis Text"
+          },
+          "level_id": {
+            "title": "Level Id",
+            "type": "integer"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "example": "1250.00",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Amount"
+          },
+          "mode": {
+            "description": "LIMIT up to limit_amount (then on to the next level); ACTUAL any amount (still goes on); POLICY as per policy (this level is final); NIL / NA not on the route",
+            "enum": [
+              "LIMIT",
+              "ACTUAL",
+              "POLICY",
+              "NIL",
+              "NA"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level_id",
+          "mode"
+        ],
+        "title": "HeadLimitIn",
+        "type": "object"
+      },
+      "HeadLimitOut": {
+        "properties": {
+          "basis_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Policy wording, e.g. 'As per Policy'",
+            "title": "Basis Text"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ApprovalLevelOut"
+          },
+          "level_id": {
+            "title": "Level Id",
+            "type": "integer"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "example": "1250.00",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Amount"
+          },
+          "mode": {
+            "enum": [
+              "LIMIT",
+              "ACTUAL",
+              "POLICY",
+              "NIL",
+              "NA"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level_id",
+          "level",
+          "mode",
+          "limit_amount",
+          "basis_text"
+        ],
+        "title": "HeadLimitOut",
         "type": "object"
       },
       "HistoryOut": {
@@ -6656,6 +6807,55 @@
         "title": "Person",
         "type": "object"
       },
+      "app__api__engagement__DelegationIn": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Admins only: delegate someone else's",
+            "title": "Approver Id"
+          },
+          "delegate_id": {
+            "title": "Delegate Id",
+            "type": "integer"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delegate_id",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "DelegationIn",
+        "type": "object"
+      },
       "app__api__engagement__Person": {
         "properties": {
           "full_name": {
@@ -6759,6 +6959,24 @@
           "name"
         ],
         "title": "RoleOut",
+        "type": "object"
+      },
+      "app__schemas__masters__DelegationIn": {
+        "properties": {
+          "limits": {
+            "description": "One entry per approval level; levels left out are unchanged",
+            "items": {
+              "$ref": "#/components/schemas/HeadLimitIn"
+            },
+            "minItems": 1,
+            "title": "Limits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "limits"
+        ],
+        "title": "DelegationIn",
         "type": "object"
       }
     },
@@ -8230,7 +8448,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DelegationIn"
+                "$ref": "#/components/schemas/app__api__engagement__DelegationIn"
               }
             }
           },
@@ -12701,7 +12919,7 @@
     },
     "/api/masters/expense-types": {
       "get": {
-        "description": "Portal-only master. Dropdowns should pass is_active=true. Sort by: name, code, created_at",
+        "description": "Portal-only master. Dropdowns should pass is_active=true. Sort by: sort_order, name, code, created_at",
         "operationId": "list_expense_types",
         "parameters": [
           {
@@ -13230,6 +13448,84 @@
           }
         ],
         "summary": "Deactivate expense type",
+        "tags": [
+          "Masters: Expense type"
+        ]
+      }
+    },
+    "/api/masters/expense-types/{type_id}/delegation": {
+      "put": {
+        "description": "One entry per approval level; levels left out keep their cell. Route: levels in rank order, NIL / NA left out; each approves in turn, stopping at the first LIMIT that covers the total or the first POLICY level; ACTUAL never stops. Changes never rewrite a cell: the old one is deactivated and audited. Claims already submitted keep their route.",
+        "operationId": "set_delegation_api_masters_expense_types__type_id__delegation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type_id",
+            "required": true,
+            "schema": {
+              "title": "Type Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__masters__DelegationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseTypeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden or password change required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set an expense head's delegation matrix (HOD / CFO / MD)",
         "tags": [
           "Masters: Expense type"
         ]

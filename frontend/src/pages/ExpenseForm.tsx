@@ -5,8 +5,8 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ChevronRight, History, Send } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type {
-  BillRead, BillType, Contract, ContractPeriod, EmailRead, Expense, GstRate, RouteStepPreview,
-  ValidationIssue,
+  BillRead, BillType, Contract, ContractPeriod, EmailRead, Expense, ExpenseHead, GstRate,
+  RouteStepPreview, ValidationIssue,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -20,6 +20,7 @@ import { ContractPanel, NO_EXTRA } from "../components/ContractPanel";
 import type { ContractExtra } from "../components/ContractPanel";
 import { ErrorAlert, Field, Modal, PageHead, Skeleton, useToast } from "../components/ui";
 import { inr, periodLength, sumMoney, today as todayIso } from "../lib/format";
+import { matrixLine, sortHeads } from "../lib/delegation";
 import { useMaster } from "../lib/masters";
 import {
   applyLines, attachLines, clearDraft, isReading, loadDraft, readingFinished, readingStarted,
@@ -90,6 +91,9 @@ export function ExpenseForm() {
   const [manual, setManual] = useState(false);
   const [purpose, setPurpose] = useState("");
   const [typeId, setTypeId] = useState("");
+  const heads = sortHeads(types.data as ExpenseHead[] | undefined);
+  const selectedHead = heads.find((t) => String(t.id) === typeId);
+  const matrix = matrixLine(selectedHead);
   const [branchId, setBranchId] = useState("");
   /** Kept only so older claims keep their bill month when edited (no longer on the form). */
   const [monthId, setMonthId] = useState("");
@@ -458,7 +462,7 @@ export function ExpenseForm() {
 
   function localErrors(submit: boolean): string | null {
     if (!lines.length) return "Add at least one bill.";
-    if (!typeId) return "Choose a category.";
+    if (!typeId) return "Choose an expense head.";
     if (!deptId) return "Choose the department.";
     if (Boolean(periodFrom) !== Boolean(periodTo)) return "Enter both dates of the bill period (or neither).";
     if (periodFrom && periodTo && periodTo < periodFrom) return "The bill period can't end before it starts.";
@@ -567,10 +571,10 @@ export function ExpenseForm() {
   const claimFields = (
     <>
       <div className="field-trio">
-      <Field label="Category">
+      <Field label="Expense head" hint="Decides who approves (delegation matrix)">
         <Select className="select" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-          <option value="">Select category</option>
-          {types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <option value="">Select expense head</option>
+          {heads.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
       </Field>
       <Field label="Department" hint="Approvals follow this department">
@@ -586,6 +590,12 @@ export function ExpenseForm() {
         </Select>
       </Field>
       </div>
+      {matrix && (
+        <div className="full delegation-line" role="note">
+          <span className="muted small">Approval for {selectedHead?.name}:</span>{" "}
+          <span className="small">{matrix}</span>
+        </div>
+      )}
       <Field label="Bill period from" hint={periodSource || "Optional - billing / service period"}>
         <input className="input" type="date" value={periodFrom}
           onChange={(e) => {

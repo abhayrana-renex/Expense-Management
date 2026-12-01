@@ -26,6 +26,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest                  # real PostgreSQL, schemas test_suite + test_core (FAR replica)
 .\venv\Scripts\python.exe -m ruff check app tests
 .\venv\Scripts\python.exe -m app.cli export-openapi  # after ANY API change; test_contract fails if stale
+.\venv\Scripts\python.exe -m app.cli import-delegation imports\<sheet>.xlsx --deactivate-others [--apply]  # expense heads + HOD/CFO/MD matrix (dry run by default)
 cd ..\frontend
 npm run dev                                          # http://localhost:4200
 npm run typecheck
@@ -41,6 +42,9 @@ npm run typecheck
 - Errors: raise `AppError(status, CODE, detail, errors)`; add new codes to `core/errors.py::ERROR_CODES`.
 - Thin routes, logic in services, files under ~400 lines, type hints, ruff clean.
 - No hardcoded business values: levels, limits, approvers, bill months come from the DB.
+- Routing: an expense head with a delegation matrix (`expense_head_limits`) routes HOD -> CFO -> MD by
+  its own cells (`services/routing_service.py::_head_route`); department approval rules only say WHO
+  each level is. The company sheet and real HODs stay local (`backend/imports/`, `org_setup.local.json`).
 
 ## Environment gotchas (this machine)
 - Windows, PowerShell 5.1, no admin rights, no installers.

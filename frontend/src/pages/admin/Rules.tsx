@@ -43,8 +43,11 @@ export function Rules() {
   return (
     <>
       <PageHead title="Approval policies"
-        subtitle={ROUTING_TEXT[me?.feature_flags.approval_routing ?? "band"]
-          + " Category-specific rules override the department's default."}
+        subtitle={"Expense heads with a delegation matrix (Delegation matrix) use these rules only "
+          + "for WHO is the HOD, CFO and MD of the department - the head's matrix decides which "
+          + "of them approve, and the amounts here are not used. Other heads: "
+          + ROUTING_TEXT[me?.feature_flags.approval_routing ?? "band"]
+          + " Head-specific rules override the department's default."}
         actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>
           <Plus size={16} />Add rule</button>} />
       <div className="card">
@@ -60,7 +63,7 @@ export function Rules() {
               <tr key={r.id}>
                 <td className="cell-main">{r.department?.name}</td>
                 <td>{r.expense_type ? <span className="tag">{r.expense_type.name}</span>
-                  : <span className="muted">All categories</span>}</td>
+                  : <span className="muted">All expense heads</span>}</td>
                 <td><span className="pill pill-blue">{r.level?.code}</span></td>
                 <td>{r.approver?.full_name}</td>
                 <td className="num">{inr(r.threshold_amount)}</td>
@@ -111,9 +114,9 @@ function CreateRule({ onClose }: { onClose: () => void }) {
         <Field label="Department"><Select className="select" value={f.department_id}
           onChange={set("department_id")}><option value="">Select</option>
           {depts.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
-        <Field label="Category" hint="Leave empty for the department default">
+        <Field label="Expense head" hint="Leave empty for the department default">
           <Select className="select" value={f.expense_type_id} onChange={set("expense_type_id")}>
-            <option value="">All categories</option>
+            <option value="">All expense heads</option>
             {types.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
         <Field label="Level"><Select className="select" value={f.level_id} onChange={set("level_id")}>
           <option value="">Select</option>
