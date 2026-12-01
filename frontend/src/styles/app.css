@@ -309,7 +309,12 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
 .skeleton { background: linear-gradient(90deg, #eef0f4 25%, #f6f7f9 50%, #eef0f4 75%);
   background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 6px; height: 14px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
-.fade-in { animation: slide 0.25s var(--ease); }
+/* New content fades in where it will stay: nothing slides (no layout jump while reading). */
+.fade-in { animation: fade 0.2s var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; }
+}
 
 /* ---------- Login ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: 1.05fr 1fr; background: #f6f7fb; }
@@ -333,7 +338,8 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
   letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 12px; border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); }
 .auth-icon.brand-mark-img { padding: 5px; border-color: var(--brand-100); }
-.auth-art h2 { font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; margin: 40px 0 12px; }
+.auth-art h2 { font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; margin: 40px 0 12px;
+  text-wrap: balance; }
 .auth-art p { opacity: 0.88; font-size: var(--fs-md); line-height: 1.55; margin: 0; }
 .auth-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 36px;
   border-top: 1px solid rgba(255, 255, 255, 0.22); }
@@ -343,12 +349,15 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
 .auth-stats span { display: block; margin-top: 2px; opacity: 0.78; font-size: var(--fs-sm); }
 @media (max-height: 760px) { .auth-art h2 { margin-top: 28px; font-size: 30px; }
   .auth-logo { padding: 20px 28px; } }
-.auth-form { display: grid; place-items: center; padding: 48px 24px; }
-.auth-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px;
-  background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px rgba(16, 24, 40, 0.08); }
-.auth-card.shake { animation: shake 0.35s var(--ease); }
-@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.auth-form { display: grid; place-items: center; padding: 48px 24px; min-width: 0; }
+.auth-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 18px;
+  background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 36px 32px 28px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 16px 40px rgba(16, 24, 40, 0.08); }
+/* Phones / tablets: the blue panel is hidden, so the logo sits on a blue band above the card. */
+.auth-mobile-brand { display: none; }
+/* A wrong password flashes the fields red; the card itself never moves. */
+.auth-card.shake .auth-input { animation: flash-red 0.6s var(--ease); }
+@keyframes flash-red { 30% { box-shadow: 0 0 0 4px rgba(208, 48, 60, 0.22); } }
 .auth-head { text-align: center; }
 .auth-head h1 { font-size: var(--fs-2xl); letter-spacing: -0.02em; margin: 10px 0 4px; }
 .auth-head p { margin: 0; font-size: var(--fs-sm); }
@@ -356,14 +365,23 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
   place-items: center; background: var(--brand-50); color: var(--brand-600); }
 .auth-field { display: flex; flex-direction: column; gap: 6px; }
 .auth-field > span { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-700, #344054); }
-.auth-input { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 12px;
-  border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; color: var(--ink-400);
+.auth-input { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 14px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--ink-400);
   transition: border-color 0.15s, box-shadow 0.15s; }
+.auth-input:hover { border-color: var(--ink-300); }
 .auth-input:focus-within { border-color: var(--brand-500); box-shadow: var(--focus); color: var(--brand-600); }
 .auth-input.invalid { border-color: var(--red-600); color: var(--red-600); }
+.auth-input.invalid:focus-within { box-shadow: 0 0 0 3px rgba(208, 48, 60, 0.15); }
 .auth-input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
-  font: inherit; font-size: 15px; color: var(--ink-900); }
+  font: inherit; font-size: 15px; color: var(--ink-900); padding: 0; }
 .auth-input input::placeholder { color: var(--ink-400); }
+/* A browser-filled field keeps the box's white, not a half-blue strip inside it. */
+.auth-input input:-webkit-autofill, .auth-input input:-webkit-autofill:hover,
+.auth-input input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset; -webkit-text-fill-color: var(--ink-900);
+  caret-color: var(--ink-900); transition: background-color 9999s ease-out; }
+.auth-field-error { display: flex; align-items: center; gap: 5px; font-size: var(--fs-sm);
+  color: var(--red-600); font-weight: 500; }
 .auth-eye { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
   color: var(--ink-500); cursor: pointer; padding: 6px 8px; border-radius: 8px; font-size: var(--fs-sm);
   font-weight: 600; }
@@ -376,16 +394,33 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
   font-size: var(--fs-sm); line-height: 1.45; }
 .auth-error svg { flex: none; margin-top: 1px; }
 .auth-error strong { display: block; margin-bottom: 2px; font-size: 14px; }
-.auth-submit { height: 44px; font-size: 15px; border-radius: 10px; justify-content: center; }
-.auth-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+.auth-submit { height: 48px; font-size: 15px; font-weight: 600; border-radius: 12px;
+  justify-content: center; box-shadow: 0 1px 2px rgba(var(--brand-rgb), 0.3); }
+.auth-submit:disabled { cursor: progress; opacity: 0.85; }
 .spinner.spinner-sm { width: 16px; height: 16px; border-width: 2px; margin: 0; }
 .auth-foot { border-top: 1px solid var(--line); padding-top: 14px; display: flex;
   flex-direction: column; gap: 6px; }
 .auth-foot p { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-xs);
   color: var(--ink-500); line-height: 1.45; }
 .auth-foot svg { flex: none; margin-top: 1px; }
-@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-art { display: none; } }
-@media (max-width: 480px) { .auth-form { padding: 16px; } .auth-card { padding: 24px 18px; } }
+@media (max-width: 900px) {
+  .auth { grid-template-columns: minmax(0, 1fr); }
+  .auth-art { display: none; }
+  .auth-form { display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 0 20px 32px;
+    background: linear-gradient(180deg, #035c96 0, #0a63a6 220px, #f6f7fb 220px); }
+  .auth-mobile-brand { display: flex; flex-direction: column; align-items: center; width: 100%;
+    max-width: 420px; padding: 28px 0 20px; color: #fff; }
+  .auth-mobile-brand .auth-logo { padding: 14px 20px; border-radius: 14px; width: auto;
+    align-self: center; }
+  .auth-mobile-brand .auth-logo img { width: auto; height: 64px; }
+  .auth-mobile-brand .auth-product { align-self: center; margin-top: 12px; }
+}
+@media (max-width: 480px) {
+  .auth-form { padding: 0 14px 24px; }
+  .auth-card { padding: 26px 20px 22px; border-radius: 16px; }
+  .auth-mobile-brand .auth-logo img { height: 54px; }
+}
 
 /* ---------- Line items editor ---------- */
 .line { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px;
@@ -569,11 +604,11 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
 .trk-dot-inner { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
 .trk-done .trk-dot { background: var(--green-600); border-color: var(--green-600); color: #fff; }
 .trk-current .trk-dot { background: var(--brand-600); border-color: var(--brand-600); color: #fff;
-  box-shadow: 0 0 0 0 rgba(27, 59, 255, 0.4); animation: pulse 1.8s infinite; }
+  box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0.4); animation: pulse 1.8s infinite; }
 .trk-failed .trk-dot { background: var(--red-600); border-color: var(--red-600); color: #fff; }
 .trk-skipped .trk-dot { border-style: dashed; color: var(--ink-400); }
-@keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(27, 59, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(27, 59, 255, 0); } }
+@keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(var(--brand-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0); } }
 .trk-label { font-weight: 600; font-size: var(--fs-sm); }
 .trk-upcoming .trk-label, .trk-skipped .trk-label { color: var(--ink-400); font-weight: 500; }
 .trk-current .trk-label { color: var(--brand-700); }
@@ -668,6 +703,8 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
 
 /* ---------- Type of bill (PO / ad-hoc / contract) ---------- */
 .form-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Expense form: every row in the same three columns, so field edges line up row to row. */
+.form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .type-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .type-card { display: flex; gap: 10px; align-items: flex-start; text-align: left; cursor: pointer;
   border: 1.5px solid var(--line); border-radius: var(--r-md); background: #fff; padding: 9px 11px;
@@ -742,7 +779,7 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
   .new-expense-btn span { display: none; }
   .user-meta { display: none; }
   .topbar-right { gap: 6px; }
-  .form-grid, .form-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .form-grid, .form-grid-4, .form-grid-3 { grid-template-columns: minmax(0, 1fr); }
   .line-head { flex-wrap: wrap; row-gap: 6px; }
   /* Tab rows scroll sideways; filters take the full width, one per line. */
   .tabs { overflow-x: auto; scrollbar-width: none; }
@@ -920,11 +957,18 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
   .pie-slice { transition: none; }
 }
 
-/* Expense form: Category, Department and Branch side by side on one row. */
-.field-trio { grid-column: 1 / -1; display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+/* Expense form: Expense head, Department and Branch on one row, in the same three equal
+   columns (and gaps) as the rows above and below, so every field edge lines up. */
+.field-trio { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px 12px; align-items: start; }
-@media (max-width: 600px) { .field-trio { grid-template-columns: minmax(0, 1fr); } }
+/* The columns follow the room the form really has (a bill preview takes half the card). */
+.line, .bill-form, .card:has(> .form-grid-3) { container-type: inline-size; }
+@container (max-width: 620px) {
+  .form-grid-3, .field-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 380px) {
+  .form-grid-3, .field-trio { grid-template-columns: minmax(0, 1fr); }
+}
 /* The chosen expense head's delegation matrix, one line under Expense head / Department / Branch. */
 .delegation-line { grid-column: 1 / -1; margin-top: -2px; line-height: 1.5; }
 

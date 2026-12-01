@@ -14,7 +14,7 @@ import {
   msmeOut,
 } from "../components/BillLine";
 import type { Line } from "../components/BillLine";
-import { AttachButton, BILL_TYPES, BillTypePicker, FileChip } from "../components/BillType";
+import { AttachButton, BillTypePicker, FileChip } from "../components/BillType";
 import type { StagedFile } from "../components/BillType";
 import { ContractPanel, NO_EXTRA } from "../components/ContractPanel";
 import type { ContractExtra } from "../components/ContractPanel";
@@ -700,11 +700,11 @@ export function ExpenseForm() {
 
         <div className="card">
           <div className="card-head"><h3>Type of bill</h3>
-            <span className="sub">{BILL_TYPES[billType].blurb}</span></div>
+            <span className="sub">How was this spend approved?</span></div>
           <div className="card-body" style={{ display: "grid", gap: 10 }}>
             <BillTypePicker value={billType} onChange={setBillType} />
             {billType === "PO" && (
-              <div className="form-grid form-grid-4">
+              <div className="form-grid form-grid-3">
                 <Field label="PO number" hint="Optional">
                   <input className="input" value={details.po_number} maxLength={60}
                     placeholder="e.g. PO/IT/2026/0042" onChange={(e) => setD({ po_number: e.target.value })} />
@@ -792,7 +792,7 @@ export function ExpenseForm() {
         {!showLines && (
           <div className="card">
             <div className="card-head"><h3>Details</h3></div>
-            <div className="card-body form-grid form-grid-4">{claimFields}</div>
+            <div className="card-body form-grid form-grid-3">{claimFields}</div>
           </div>
         )}
 

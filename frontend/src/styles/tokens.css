@@ -4,12 +4,13 @@
  * Swap brand values here; nothing else hardcodes colours.
  */
 :root {
-  /* Brand */
-  --brand-600: #1b3bff;
-  --brand-700: #142ed6;
-  --brand-500: #4b63ff;
-  --brand-100: #e8ecff;
-  --brand-50: #f3f5ff;
+  /* Brand: a deep corporate blue (sits with the company logo's own blue) */
+  --brand-600: #0a63a6;
+  --brand-700: #08508a;
+  --brand-500: #2a80c4;
+  --brand-100: #d9eaf7;
+  --brand-50: #eef6fc;
+  --brand-rgb: 10, 99, 166;
 
   /* Ink and surfaces */
   --ink-900: #0d1526;
@@ -53,7 +54,7 @@
   --shadow-sm: 0 1px 2px rgba(13, 21, 38, 0.06);
   --shadow-md: 0 4px 12px rgba(13, 21, 38, 0.08), 0 1px 3px rgba(13, 21, 38, 0.06);
   --shadow-lg: 0 20px 48px rgba(13, 21, 38, 0.18);
-  --focus: 0 0 0 3px rgba(27, 59, 255, 0.18);
+  --focus: 0 0 0 3px rgba(var(--brand-rgb), 0.18);
 
   --sidebar-w: 208px;
   --topbar-h: 50px;

@@ -56,14 +56,23 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [shake, setShake] = useState(0);
+  /** Fields left empty on the last Sign in press (said under each field). */
+  const [missing, setMissing] = useState({ user: false, pass: false });
+  const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const wrong = error instanceof ApiError && error.code === "INVALID_CREDENTIALS";
-  const ready = username.trim() !== "" && password !== "" && !busy;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready) return;
+    if (busy) return;
+    const gaps = { user: username.trim() === "", pass: password === "" };
+    setMissing(gaps);
+    if (gaps.user || gaps.pass) {
+      setEditable(true);
+      (gaps.user ? usernameRef : passwordRef).current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -111,7 +120,11 @@ export function Login() {
       </div>
 
       <div className="auth-form">
-        <form key={shake} className={`auth-card fade-in ${shake ? "shake" : ""}`}
+        <div className="auth-mobile-brand">
+          <BrandLogo className="auth-logo" fallback={null}
+            after={<div className="auth-product">Expense Portal</div>} />
+        </div>
+        <form key={shake} className={`auth-card ${shake ? "shake" : ""}`}
           onSubmit={submit} autoComplete="off" noValidate>
           <div className="auth-head">
             <BrandMark className="auth-icon"
@@ -131,25 +144,33 @@ export function Login() {
               person clicks into them, so the browser can't auto-insert stored credentials. */}
           <label className="auth-field">
             <span>Username</span>
-            <div className={`auth-input ${wrong ? "invalid" : ""}`}>
+            <div className={`auth-input ${wrong || missing.user ? "invalid" : ""}`}>
               <User size={16} />
-              <input name="ep-login-id" autoComplete="off" spellCheck={false} autoCapitalize="none"
-                autoFocus readOnly={!editable} onFocus={() => setEditable(true)} value={username}
-                aria-invalid={wrong} onKeyUp={capsCheck}
-                onChange={(e) => { setUsername(e.target.value); if (wrong) setError(null); }}
+              <input ref={usernameRef} name="ep-login-id" autoComplete="off" spellCheck={false}
+                autoCapitalize="none" autoFocus readOnly={!editable} onFocus={() => setEditable(true)}
+                value={username} aria-invalid={wrong || missing.user} onKeyUp={capsCheck}
+                onChange={(e) => {
+                  setUsername(e.target.value); setMissing((m) => ({ ...m, user: false }));
+                  if (wrong) setError(null);
+                }}
                 placeholder="e.g. rkumar" />
             </div>
+            {missing.user && <span className="auth-field-error" role="alert">
+              <AlertCircle size={13} />Enter your username</span>}
           </label>
 
           <label className="auth-field">
             <span>Password</span>
-            <div className={`auth-input ${wrong ? "invalid" : ""}`}>
+            <div className={`auth-input ${wrong || missing.pass ? "invalid" : ""}`}>
               <Lock size={16} />
               <input ref={passwordRef} type={show ? "text" : "password"} name="ep-login-secret"
                 autoComplete="off" readOnly={!editable} onFocus={() => setEditable(true)}
-                value={password} aria-invalid={wrong} onKeyUp={capsCheck} onKeyDown={capsCheck}
-                onBlur={() => setCaps(false)}
-                onChange={(e) => { setPassword(e.target.value); if (wrong) setError(null); }}
+                value={password} aria-invalid={wrong || missing.pass} onKeyUp={capsCheck}
+                onKeyDown={capsCheck} onBlur={() => setCaps(false)}
+                onChange={(e) => {
+                  setPassword(e.target.value); setMissing((m) => ({ ...m, pass: false }));
+                  if (wrong) setError(null);
+                }}
                 placeholder="Your password" />
               <button type="button" className="auth-eye" onClick={() => setShow((s) => !s)}
                 aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>
@@ -157,10 +178,13 @@ export function Login() {
                 <span>{show ? "Hide" : "Show"}</span>
               </button>
             </div>
+            {missing.pass && <span className="auth-field-error" role="alert">
+              <AlertCircle size={13} />Enter your password</span>}
             {caps && <span className="auth-caps">Caps Lock is on</span>}
           </label>
 
-          <button className="btn btn-primary auth-submit" disabled={!ready}>
+          <button type="submit" className="btn btn-primary auth-submit" disabled={busy}
+            aria-busy={busy}>
             {busy ? <><span className="spinner spinner-sm" />Signing in…</>
               : <>Sign in <ArrowRight size={16} /></>}
           </button>

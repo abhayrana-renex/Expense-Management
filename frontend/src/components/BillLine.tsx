@@ -334,7 +334,7 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
           <ul style={{ margin: 0, paddingLeft: 16 }}>{line.warnings!.map((w, i) => <li key={i}>{w}</li>)}</ul>
         </div>
       )}
-      <div className="form-grid">
+      <div className="form-grid form-grid-3">
         <LField line={line} name="supplier_name" label="Supplier (as on bill)">
           <input className="input" value={line.supplier_name} maxLength={200}
             onChange={(e) => onChange({ supplier_name: e.target.value })} /></LField>
