@@ -1,50 +1,36 @@
 import { useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, User, WifiOff,
+  AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, User,
 } from "lucide-react";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrandLogo, BrandMark, BrandWatermark } from "../components/Brand";
 
-/** What went wrong, in words a person can act on. The server never says whether the
- *  username or the password was wrong (that would let anyone list valid usernames), so
- *  neither does this page: it says what to check instead. */
-function explain(err: unknown): { title: string; body: ReactNode; icon: ReactNode } {
-  const icon = <AlertCircle size={18} />;
-  if (!(err instanceof ApiError)) {
-    return { icon: <WifiOff size={18} />, title: "Can't reach the portal",
-      body: "Check your network connection and try again. If it keeps happening, tell IT." };
-  }
+/** What went wrong, in one short line anyone understands. The server never says whether the
+ *  username or the password was wrong (that would let anyone list valid usernames). */
+function reason(err: unknown): string {
+  if (!(err instanceof ApiError)) return "Unable to connect. Check your network and try again.";
   const info = (err.errors[0] ?? {}) as Record<string, unknown>;
   switch (err.code) {
-    case "INVALID_CREDENTIALS": {
-      const tries = Number(info.max_attempts) || null;
-      const mins = Number(info.lockout_minutes) || null;
-      return { icon, title: "Wrong username or password",
-        body: <>Check both, and that <strong>Caps Lock</strong> is off. Use
-          {" "}<strong>Show</strong> to see what you typed.
-          {tries && mins ? <> After {tries} wrong tries in a row the account locks for {mins}
-            {" "}minutes.</> : null}</> };
-    }
+    case "INVALID_CREDENTIALS":
+      return "Invalid username or password.";
     case "ACCOUNT_LOCKED": {
       const until = info.locked_until ? new Date(String(info.locked_until)) : null;
-      return { icon: <Lock size={18} />, title: "Account locked",
-        body: <>Too many wrong passwords.{until ? <> Try again after <strong>
-          {until.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</strong>,
-          or</> : " Try again later, or"} ask the portal admin to unlock it.</> };
+      return until
+        ? `Account locked. Try again after ${until.toLocaleTimeString("en-IN",
+          { hour: "2-digit", minute: "2-digit" })}.`
+        : "Account locked. Contact the administrator.";
     }
     case "ACCOUNT_INACTIVE":
-      return { icon, title: "Account switched off", body: err.message };
+      return "Account disabled. Contact the administrator.";
     case "RATE_LIMITED":
-      return { icon, title: "Too many attempts",
-        body: "Too many sign-in attempts from this computer. Wait a minute and try again." };
+      return "Too many attempts. Try again in a minute.";
     default:
-      return { icon, title: "Couldn't sign in", body: err.message || "Please try again." };
+      return err.message || "Sign in failed. Please try again.";
   }
 }
-
 export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -55,8 +41,7 @@ export function Login() {
   const [editable, setEditable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [shake, setShake] = useState(0);
-  /** Fields left empty on the last Sign in press (said under each field). */
+  /** Fields left empty on the last Sign in press (red border + the one message line). */
   const [missing, setMissing] = useState({ user: false, pass: false });
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -70,7 +55,7 @@ export function Login() {
     setMissing(gaps);
     if (gaps.user || gaps.pass) {
       setEditable(true);
-      (gaps.user ? usernameRef : passwordRef).current?.focus();
+      (gaps.user ? usernameRef : passwordRef).current?.focus({ preventScroll: true });
       return;
     }
     setBusy(true);
@@ -80,11 +65,10 @@ export function Login() {
       navigate(me.must_change_password || me.password_expired ? "/change-password" : "/");
     } catch (err) {
       setError(err);
-      setShake((n) => n + 1);
       if (err instanceof ApiError && err.code === "INVALID_CREDENTIALS") {
         setPassword(""); // retype it; the username stays
         setShow(false);
-        passwordRef.current?.focus();
+        passwordRef.current?.focus({ preventScroll: true });
       }
     } finally {
       setBusy(false);
@@ -93,7 +77,12 @@ export function Login() {
 
   const capsCheck = (e: KeyboardEvent<HTMLInputElement>) =>
     setCaps(e.getModifierState?.("CapsLock") ?? false);
-  const problem = error ? explain(error) : null;
+  // One line, in a space that is always there: nothing on the card moves when it changes.
+  const message = missing.user && missing.pass ? "Please enter your username and password."
+    : missing.user ? "Please enter your username."
+      : missing.pass ? "Please enter your password."
+        : error ? reason(error) : "";
+  const capsNote = !message && caps ? "Caps Lock is on." : "";
 
   return (
     <div className="auth">
@@ -116,20 +105,12 @@ export function Login() {
           <BrandLogo className="auth-logo" fallback={null}
             after={<div className="auth-product">Expense Portal</div>} />
         </div>
-        <form key={shake} className={`auth-card ${shake ? "shake" : ""}`}
-          onSubmit={submit} autoComplete="off" noValidate>
+        <form className="auth-card" onSubmit={submit} autoComplete="off" noValidate>
           <div className="auth-head">
             <BrandMark className="auth-icon"
               fallback={<div className="auth-icon"><KeyRound size={20} /></div>} />
             <h1>Sign in</h1>
           </div>
-
-          {problem && (
-            <div className="auth-error" role="alert">
-              {problem.icon}
-              <div><strong>{problem.title}</strong><div>{problem.body}</div></div>
-            </div>
-          )}
 
           {/* Shared office PCs: never pre-fill a saved login. Fields stay read-only until the
               person clicks into them, so the browser can't auto-insert stored credentials. */}
@@ -146,8 +127,6 @@ export function Login() {
                 }}
                 placeholder="e.g. rkumar" />
             </div>
-            {missing.user && <span className="auth-field-error" role="alert">
-              <AlertCircle size={13} />Enter your username</span>}
           </label>
 
           <label className="auth-field">
@@ -169,10 +148,11 @@ export function Login() {
                 <span>{show ? "Hide" : "Show"}</span>
               </button>
             </div>
-            {missing.pass && <span className="auth-field-error" role="alert">
-              <AlertCircle size={13} />Enter your password</span>}
-            {caps && <span className="auth-caps">Caps Lock is on</span>}
           </label>
+
+          <div className={`auth-msg ${capsNote ? "note" : ""}`} role="alert" aria-live="polite">
+            {(message || capsNote) && <><AlertCircle size={14} />{message || capsNote}</>}
+          </div>
 
           <button type="submit" className="btn btn-primary auth-submit" disabled={busy}
             aria-busy={busy}>
