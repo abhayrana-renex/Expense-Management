@@ -42,6 +42,7 @@ type Props = {
   style?: CSSProperties;
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
   title?: string;
 };
 
@@ -58,7 +59,7 @@ export function Select(props: Props) {
 }
 
 function SearchSelect({ value, onChange, options, className = "select", style, disabled, title,
-  "aria-label": ariaLabel }: Props & { options: Opt[] }) {
+  "aria-label": ariaLabel, "aria-invalid": invalid }: Props & { options: Opt[] }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -146,6 +147,7 @@ function SearchSelect({ value, onChange, options, className = "select", style, d
     <>
       <button ref={button} type="button" className={`${className} ss-button`} style={style}
         disabled={disabled} title={title ?? current?.label} aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
         aria-haspopup="listbox" aria-expanded={open}
         onClick={() => (open ? close() : show())}
         onKeyDown={(e) => {

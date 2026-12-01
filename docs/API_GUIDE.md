@@ -165,6 +165,28 @@ the PDF's own text layer, then OCR (RapidOCR / PaddleOCR PP-OCRv4 models, CPU, o
 GSTINs are validated with their check digit (OCR misreads are repaired only when the check digit
 then matches); amounts are cross-checked (taxable + GST = total).
 
+**Branch from the bill's address** (`fields.branch_id`, with `label` = branch name;
+`services/bills/branch.py`). The branch names in FAR are matched, as whole words, against:
+1. the "Bill to / Ship to / Consignee / Customer / Consumer" block and the lines around our own
+   GSTIN (confidence 0.85; 0.7 when OCR ran the words together, e.g. `TONKROADJAIPUR`);
+2. else the rest of the bill, never the seller's letterhead, bank, jurisdiction, CIN/PAN or
+   registered-office lines (0.5, "check it");
+3. else `BILL_FALLBACK_BRANCH` (the Head Office, 0.3). Empty setting = no suggestion.
+
+The longest name wins ("LOWER PAREL" over "MUMBAI"), renamed cities count ("Gurugram" =
+GURGAON), and after a dash only the locality counts ("DELHI - VASANT KUNJ" needs Vasant Kunj).
+The form fills the branch from the first read bill unless the person picked one; it is a
+suggestion like every other read field.
+
+## Drafts
+Saving (`POST /expenses`, `PUT /expenses/{id}` without `submit`) keeps a `DRAFT` that only its
+owner sees (`GET /expenses?mine=true&status=DRAFT`). A save is refused only with a reason the
+form shows next to the line: `DUPLICATE_INVOICE` (`errors[].line_no`, `errors[].expense_no`) - an
+invoice already on a live claim can't even be drafted - or a missing / retired expense head.
+A draft on a head the delegation sheet retired can't be submitted (`INACTIVE_MASTER` on
+`expense_type_id`: "'Rent' is no longer an expense head - edit the draft and choose a current
+expense head"); choosing a current head keeps the draft and its bills.
+
 ## Reports
 - `GET /reports/expenses` → `{rows, totals}` (filters: date_from, date_to, status, department_id, branch_id, expense_type_id, q).
 - `GET /reports/expenses/export?format=xlsx|csv` — includes a totals row.

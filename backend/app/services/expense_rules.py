@@ -342,7 +342,12 @@ def validate_for_submit(db: Session, expense: Expense) -> list[ValidationIssue]:
     if not expense.items:
         block("NO_ITEMS", "Add at least one line item")
     if not expense.expense_type.is_active:
-        block("INACTIVE_MASTER", "Expense type is inactive", field="expense_type_id")
+        block(
+            "INACTIVE_MASTER",
+            f"'{expense.expense_type.name}' is no longer an expense head - edit the draft and "
+            "choose a current expense head",
+            field="expense_type_id",
+        )
     if not expense.branch.is_active:
         block("INACTIVE_MASTER", "Branch is inactive", field="branch_id")
     if expense.bill_month and not (expense.bill_month.is_open and expense.bill_month.is_active):

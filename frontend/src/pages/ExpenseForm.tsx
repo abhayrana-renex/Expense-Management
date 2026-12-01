@@ -45,6 +45,9 @@ function lineFromItem(i: Expense["items"][number]): Line {
   };
 }
 
+/** Why a save was refused, and the bill line it is about (to scroll to). */
+interface Problem { text: string; lineKey?: string }
+
 /** Details that belong to the type of bill (only the chosen type's are kept by the server). */
 interface TypeDetails {
   po_number: string; approval_by_name: string; approval_date: string; approval_reference: string;
@@ -94,7 +97,16 @@ export function ExpenseForm() {
   const heads = sortHeads(types.data as ExpenseHead[] | undefined);
   const selectedHead = heads.find((t) => String(t.id) === typeId);
   const matrix = matrixLine(selectedHead);
+  /** A saved draft whose head was retired (e.g. the old categories): shown, but must change. */
+  const retiredHead = typeId && heads.length && !selectedHead
+    ? (existing.data && String(existing.data.expense_type.id) === typeId
+      ? existing.data.expense_type.name : "The chosen head")
+    : "";
   const [branchId, setBranchId] = useState("");
+  /** Picked by hand (or a saved claim): a read bill no longer changes the branch. */
+  const branchTouched = useRef(false);
+  /** Where the branch came from when a bill set it ("" = default / picked). */
+  const [branchSource, setBranchSource] = useState("");
   /** Kept only so older claims keep their bill month when edited (no longer on the form). */
   const [monthId, setMonthId] = useState("");
   const [deptId, setDeptId] = useState("");
@@ -120,7 +132,7 @@ export function ExpenseForm() {
     setBaseDocs(e.base_documents.map((d) => ({ id: d.id, name: d.original_filename,
       content_type: d.content_type })));
     setTitle(e.title); setPurpose(e.purpose ?? ""); setTypeId(String(e.expense_type.id));
-    setBranchId(String(e.branch.id));
+    setBranchId(String(e.branch.id)); branchTouched.current = true;
     setMonthId(e.bill_month ? String(e.bill_month.id) : "");
     setDeptId(String(e.department.id));
     setPeriodFrom(e.bill_period_start ?? ""); setPeriodTo(e.bill_period_end ?? "");
@@ -141,6 +153,7 @@ export function ExpenseForm() {
     setBillType(src.bill_type ?? "PO"); setDetails(detailsOf(src));
     setTitle(""); setPurpose(src.purpose ?? "");
     setTypeId(String(src.expense_type.id)); setBranchId(String(src.branch.id));
+    branchTouched.current = true;
     setDeptId(String(src.department.id));
     setLines(src.items.map((i) => ({
       ...lineFromItem(i), key: crypto.randomUUID(), id: undefined, docs: [], document_ids: [],
@@ -183,6 +196,8 @@ export function ExpenseForm() {
     setBillType(d.billType as BillType); setDetails({ ...NO_DETAILS, ...d.details });
     setBaseDocs(d.baseDocs); setTitle(d.title); setPurpose(d.purpose); setTypeId(d.typeId);
     setBranchId(d.branchId); setDeptId(d.deptId);
+    // Bills already read chose the branch before; keep what was on screen.
+    branchTouched.current = d.lines.some((l) => l.reading === "done");
     setPeriodFrom(d.periodFrom); setPeriodTo(d.periodTo); setPeriodSource(d.periodSource);
     setManual(d.manual);
     setContractExtra({ ...NO_EXTRA, ...(d.contractExtra ?? {}) });
@@ -261,6 +276,7 @@ export function ExpenseForm() {
     periodTouched.current = false;
     setBillType("PO"); setDetails(NO_DETAILS); setBaseDocs([]); setTitle(""); setPurpose("");
     setTypeId(""); setBranchId(""); setDeptId(""); setPeriodFrom("");
+    branchTouched.current = false; setBranchSource("");
     setPeriodTo(""); setPeriodSource(""); setManual(false); setLines([blankLine()]);
     setIssues([]); setError(null); setRestoredAt(null);
     setContract(null); setContractExtra(NO_EXTRA);
@@ -294,6 +310,15 @@ export function ExpenseForm() {
     if (!typeId) {
       const cat = read.map((l) => l.fields?.expense_type_id?.value).find(Boolean);
       if (cat) setTypeId(String(cat));
+    }
+    // Branch from the bill's address (else the Head Office), unless picked by hand.
+    if (!branchTouched.current) {
+      const where = read.map((l) => l.fields?.branch_id).find((f) => f?.value);
+      if (where) {
+        setBranchId(String(where.value));
+        const said = where.source ?? "";
+        setBranchSource(said ? said.charAt(0).toUpperCase() + said.slice(1) : "Read from the bill");
+      }
     }
     if (!purposeTouched.current && !purpose) {
       const what = read.map((l) => l.fields?.description?.value).find(Boolean);
@@ -460,9 +485,18 @@ export function ExpenseForm() {
     };
   }
 
-  function localErrors(submit: boolean): string | null {
+  /** What stops a save (the bill it is about, if any), else null. */
+  function localErrors(submit: boolean): Problem | null {
+    const text = checkForm(submit);
+    if (!text) return null;
+    const n = /^Bill (\d+):/.exec(text)?.[1];
+    return { text, lineKey: n ? lines[Number(n) - 1]?.key : undefined };
+  }
+
+  function checkForm(submit: boolean): string | null {
     if (!lines.length) return "Add at least one bill.";
     if (!typeId) return "Choose an expense head.";
+    if (retiredHead) return `"${retiredHead}" is no longer an expense head - choose one from the list.`;
     if (!deptId) return "Choose the department.";
     if (Boolean(periodFrom) !== Boolean(periodTo)) return "Enter both dates of the bill period (or neither).";
     if (periodFrom && periodTo && periodTo < periodFrom) return "The bill period can't end before it starts.";
@@ -494,7 +528,10 @@ export function ExpenseForm() {
       if (l.supplier_gstin && !GSTIN_RE.test(l.supplier_gstin)) {
         return `Bill ${i + 1}: the supplier GSTIN doesn't look valid - fix or clear it`;
       }
-      if (l.duplicateOf) return `Bill ${i + 1}: this invoice is ${l.duplicateOf}`;
+      if (l.duplicateOf) {
+        return `Bill ${i + 1}: this invoice is ${l.duplicateOf} - an invoice can't be claimed `
+          + "twice, so remove this bill to save the rest";
+      }
       if (submit && l.fields && !l.confirmed) {
         return `Bill ${i + 1}: tick "I have checked these details against the bill".`;
       }
@@ -502,9 +539,20 @@ export function ExpenseForm() {
     return null;
   }
 
+  /** A save that can't go ahead must never look like nothing happened: the message shows at
+   *  the top, pops up where the person is (next to the buttons), and the page moves to the
+   *  bill it is about. */
+  function blocked(p: Problem, err?: unknown) {
+    setError(err ?? new ApiError(422, "VALIDATION_ERROR", p.text));
+    toast(p.text, "error");
+    const target = (p.lineKey && document.getElementById(`bill-${p.lineKey}`))
+      || document.getElementById("expense-form-top");
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function save(then: "stay" | "submit") {
-    const msg = localErrors(then === "submit");
-    if (msg) { setError(new ApiError(422, "VALIDATION_ERROR", msg)); return; }
+    const problem = localErrors(then === "submit");
+    if (problem) { blocked(problem); return; }
     setBusy(then === "submit" ? "submit" : "save");
     setError(null);
     setIssues([]);
@@ -533,7 +581,12 @@ export function ExpenseForm() {
       navigate(`/expenses/${saved.id}/edit`, { replace: true });
       qc.invalidateQueries({ queryKey: ["expense", String(saved.id)] });
     } catch (e) {
-      setError(e);
+      // The server's answer (e.g. DUPLICATE_INVOICE per line): same visible treatment.
+      const lineNo = e instanceof ApiError
+        ? (e.errors?.find((x) => typeof x.line_no === "number")?.line_no as number | undefined)
+        : undefined;
+      blocked({ text: e instanceof ApiError ? e.message : "Could not save - try again",
+        lineKey: lineNo ? lines[lineNo - 1]?.key : undefined }, e);
     } finally {
       setBusy("");
     }
@@ -571,9 +624,12 @@ export function ExpenseForm() {
   const claimFields = (
     <>
       <div className="field-trio">
-      <Field label="Expense head" hint="Decides who approves (delegation matrix)">
-        <Select className="select" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+      <Field label="Expense head" hint={retiredHead
+        ? "No longer in use - choose a current head" : "Decides who approves (delegation matrix)"}>
+        <Select className="select" value={typeId} onChange={(e) => setTypeId(e.target.value)}
+          aria-invalid={!!retiredHead}>
           <option value="">Select expense head</option>
+          {retiredHead && <option value={typeId} disabled>{retiredHead} (no longer in use)</option>}
           {heads.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
       </Field>
@@ -583,8 +639,10 @@ export function ExpenseForm() {
           {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </Select>
       </Field>
-      <Field label="Branch">
-        <Select className="select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+      <Field label="Branch" hint={branchSource || "From the address on the bill"}>
+        <Select className="select" value={branchId} onChange={(e) => {
+          branchTouched.current = true; setBranchSource(""); setBranchId(e.target.value);
+        }}>
           <option value="">Select branch</option>
           {branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
         </Select>
@@ -632,7 +690,7 @@ export function ExpenseForm() {
         </div>
       )}
 
-      <div style={{ display: "grid", gap: 10 }}>
+      <div id="expense-form-top" style={{ display: "grid", gap: 10, scrollMarginTop: 16 }}>
         <ErrorAlert error={error} />
         {issues.length > 0 && (
           <div className="alert alert-warn"><div><strong>Before you can submit:</strong>
@@ -752,7 +810,7 @@ export function ExpenseForm() {
         }}>Cancel</button>
         <span className="spacer" />
         {dupLines > 0 && <span className="small" style={{ color: "var(--red-600)" }}>
-          {dupLines} duplicate invoice{dupLines === 1 ? "" : "s"}</span>}
+          {dupLines} duplicate invoice{dupLines === 1 ? "" : "s"} - remove to save</span>}
         {unchecked > 0 && <span className="small" style={{ color: "var(--amber-600)" }}>
           {unchecked} line(s) to check</span>}
         <div className="total-box"><div className="label">Total claim</div>

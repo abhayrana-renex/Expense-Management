@@ -16,7 +16,7 @@ from app.core.deps import Principal
 from app.core.errors import AppError
 from app.models import BillExtraction, ExpenseDocument
 from app.services import audit_service, document_service
-from app.services.bills import category, email_import, parser, qr, reader
+from app.services.bills import branch, category, email_import, parser, qr, reader
 from app.services.bills.vendor_match import match_vendor
 
 log = logging.getLogger("app.bills")
@@ -163,6 +163,15 @@ def extract_new_bill(db: Session, principal: Principal, filename: str, data: byt
             "value": cat.type_id,
             "confidence": cat.confidence,
             "source": cat.source,
+        }
+    # Branch from the address on the bill, else the Head Office (bills/branch.py).
+    where = branch.guess(db, read.text, parsed.get("buyer_gstin"))
+    if where:
+        fields["branch_id"] = {
+            "value": where.branch_id,
+            "confidence": where.confidence,
+            "source": where.source,
+            "label": where.name,
         }
     warnings = read.warnings + parsed.warnings
     if not fields.get("vendor_gstin") and "ocr" not in read.method and fields.get("total_amount"):

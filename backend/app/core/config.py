@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     # department / branch.
     DEFAULT_DEPARTMENT: str = ""
     DEFAULT_BRANCH: str = ""
+    # A read bill whose address names none of our branches is for this one (FAR name, any
+    # case; the Head Office). Empty = leave the branch as it was.
+    BILL_FALLBACK_BRANCH: str = ""
     # Bulk approve is only offered for claims at or below this amount (and with no warnings).
     BULK_APPROVE_MAX_AMOUNT: Decimal = Decimal("50000.00")
 

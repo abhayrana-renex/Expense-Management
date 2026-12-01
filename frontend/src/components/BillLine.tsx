@@ -421,7 +421,7 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
   );
 
   return (
-    <div className="line fade-in">
+    <div className="line fade-in" id={`bill-${line.key}`}>
       <div className="line-head">
         <span className="line-no">{index + 1}</span>
         <strong>{line.supplier_name || line.description || "New line"}</strong>
