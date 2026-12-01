@@ -27,6 +27,7 @@ cd backend
 .\venv\Scripts\python.exe -m ruff check app tests
 .\venv\Scripts\python.exe -m app.cli export-openapi  # after ANY API change; test_contract fails if stale
 .\venv\Scripts\python.exe -m app.cli import-delegation imports\<sheet>.xlsx --deactivate-others [--apply]  # expense heads + HOD/CFO/MD matrix (dry run by default)
+.\venv\Scripts\python.exe -m app.cli import-vendor-gst imports\<list>.xlsx --vendor-id <FAR id> [--apply]  # a vendor's state GSTINs -> bills match it (dry run by default)
 cd ..\frontend
 npm run dev                                          # http://localhost:4200
 npm run typecheck

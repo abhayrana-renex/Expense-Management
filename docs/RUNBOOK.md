@@ -124,3 +124,21 @@ approver can never be the claimant or the person who scheduled it.
    `$env:SEED_DEMO_PASSWORD = '<first password>'; .\venv\Scripts\python.exe -m app.setup_it_finance`.
    New logins must change that password at first sign-in. Departments not listed keep the
    chain's L1 HOD.
+
+## Vendor GSTINs (one per state) -> bills match the vendor (from 2026-12-01)
+A bill's supplier GSTIN is looked up in the vendor master (the vendor's own GSTIN and its GST
+registrations). Put a company's state GSTINs on its main vendor (e.g. `Airtel`). When the bill
+also shows the account number of one of that company's account vendors in FAR
+(`Airtel-Meerut-70xxxxxxxx`), that account is pre-filled instead; a `-Dup` copy never wins. A
+state not registered yet still matches through the PAN inside the GSTIN (confidence 0.93).
+1. Keep the list in `backend/imports/` (gitignored). Any .xlsx / .csv / .txt: every GSTIN in
+   it is taken; blanks, NA and repeats are skipped; bad check digits are reported.
+2. Find the vendor id (Masters -> Vendors), then dry run and apply:
+   ```powershell
+   .\venv\Scripts\python.exe -m app.cli import-vendor-gst imports\<list>.xlsx --vendor-id <id>
+   .\venv\Scripts\python.exe -m app.cli import-vendor-gst imports\<list>.xlsx --vendor-id <id> --apply
+   ```
+   A GSTIN already on another vendor is reported and left there. Single edits and
+   deactivation: the vendor's page, GST registrations.
+3. 2026-12-01: Airtel's 8 state GSTINs (Rajasthan, Haryana, Delhi, UP, Gujarat, MP x2,
+   Maharashtra) were loaded on vendor 883 `Airtel`.

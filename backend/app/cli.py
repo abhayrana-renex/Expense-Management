@@ -31,10 +31,19 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Deactivate active heads that are not on the sheet",
     )
+    gst_imp = sub.add_parser(
+        "import-vendor-gst",
+        help="Add a vendor's GSTINs (every GSTIN in an .xlsx / .csv / .txt) to the vendor master",
+    )
+    gst_imp.add_argument("file", help="e.g. imports/airtel_gstins.xlsx (keep it in imports/)")
+    gst_imp.add_argument("--vendor-id", type=int, required=True, help="FAR vendor (partner) id")
+    gst_imp.add_argument("--apply", action="store_true", help="Save (default: dry run)")
     args = parser.parse_args(argv)
 
     if args.command == "import-delegation":
         return _import_delegation(args)
+    if args.command == "import-vendor-gst":
+        return _import_vendor_gst(args)
 
     if args.command == "export-openapi":
         from app.main import app
@@ -63,6 +72,35 @@ def main(argv: list[str] | None = None) -> int:
             result = audit_service.verify_chain(db)
             print(json.dumps(result))
             return 0 if result["valid"] else 1
+    return 0
+
+
+def _admin(db):
+    from sqlalchemy import select
+
+    from app.core.config import settings
+    from app.models import User
+
+    return (
+        db.execute(select(User).where(User.username == settings.SEED_ADMIN_USERNAME.lower()))
+        .unique()
+        .scalar_one_or_none()
+    )
+
+
+def _import_vendor_gst(args: argparse.Namespace) -> int:
+    from app.services import vendor_gst_import
+
+    with SessionLocal() as db:
+        try:
+            report = vendor_gst_import.run(
+                db, Path(args.file), args.vendor_id, args.apply, _admin(db)
+            )
+        except ValueError as err:
+            db.rollback()
+            print(err, file=sys.stderr)
+            return 1
+    print("\n".join(report))
     return 0
 
 

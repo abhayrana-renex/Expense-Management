@@ -164,6 +164,14 @@ def save_contacts(db: Session, principal: Principal, partner_id: int, rows: list
 
 
 def add_gst(db: Session, principal: Principal, partner_id: int, data: dict) -> dict:
+    register_gst(db, principal.user, partner_id, data)
+    db.commit()
+    return detail(db, principal, partner_id)
+
+
+def register_gst(db: Session, actor, partner_id: int, data: dict) -> VendorGstRegistration:
+    """Add one GST registration to a vendor and audit it (the caller commits). A bill showing
+    this GSTIN is then matched to this vendor (bills/vendor_match.py)."""
     _vendor(db, partner_id)
     gstin = (data.get("gstin") or "").strip().upper()
     if not gst.is_valid(gstin):
@@ -189,7 +197,7 @@ def add_gst(db: Session, principal: Principal, partner_id: int, data: dict) -> d
         state=(data.get("state") or "").strip() or gst.state_of(gstin),
         branch_name=(data.get("branch_name") or "").strip() or None,
         is_active=data.get("is_active", True),
-        updated_by_id=principal.user.id,
+        updated_by_id=actor.id if actor else None,
     )
     db.add(reg)
     db.flush()
@@ -198,11 +206,15 @@ def add_gst(db: Session, principal: Principal, partner_id: int, data: dict) -> d
         "VENDOR_GST_ADDED",
         "vendor",
         partner_id,
-        actor=principal.user,
-        details={"gstin": gstin, "state": reg.state, "branch_name": reg.branch_name},
+        actor=actor,
+        details={
+            "gstin": gstin,
+            "state": reg.state,
+            "branch_name": reg.branch_name,
+            **({"source": data["source"]} if data.get("source") else {}),
+        },
     )
-    db.commit()
-    return detail(db, principal, partner_id)
+    return reg
 
 
 def update_gst(db: Session, principal: Principal, reg_id: int, data: dict) -> dict:

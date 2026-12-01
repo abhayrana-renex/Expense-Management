@@ -17,7 +17,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Partner, VendorGstRegistration, VendorProfile
@@ -159,13 +159,28 @@ def _first_word(name: str) -> str | None:
     return word if len(word) >= 4 and word not in GENERIC else None
 
 
-def _by_pan(vendors: list[Partner], gstin: str) -> Partner | None:
+def _by_pan(db: Session, vendors: list[Partner], gstin: str) -> Partner | None:
+    """The one vendor with this PAN: its own PAN / GSTIN, or any of its GST registrations
+    (a state not registered yet still names the same company)."""
     pan = gstin.upper()[2:12]
+    registered = set(
+        db.execute(
+            select(VendorGstRegistration.partner_id).where(
+                func.substr(VendorGstRegistration.gstin, 3, 10) == pan,
+                VendorGstRegistration.is_active.is_(True),
+            )
+        ).scalars()
+    )
     hits = [
         v
         for v in vendors
-        if v.profile
-        and ((v.profile.pan or "").upper() == pan or (v.profile.gstin or "").upper()[2:12] == pan)
+        if v.id in registered
+        or (
+            v.profile
+            and (
+                (v.profile.pan or "").upper() == pan or (v.profile.gstin or "").upper()[2:12] == pan
+            )
+        )
     ]
     return hits[0] if len(hits) == 1 else None
 
@@ -198,6 +213,35 @@ def _by_gstin(db: Session, gstin: str) -> Partner | None:
     )
 
 
+DUP = re.compile(r"[-\s]dup\s*$", re.I)
+
+
+def _account_on_bill(
+    db: Session, company: Partner, text: str, relationship_number: str | None
+) -> Partner | None:
+    """The GSTIN names the company ("Airtel"); FAR keeps one vendor per account
+    ("Airtel-Meerut-70xxxxxxxx"). The company's account whose long number is printed on the
+    bill is the vendor; none or several -> None (the company itself)."""
+    brand = _first_word(extras.split_relationship(company.name)[0])
+    if not brand:
+        return None
+    labelled = extras.digits(relationship_number or "")
+    on_bill = extras.numbers_in(text) | ({labelled} if labelled else set())
+    hits = []
+    for p in db.execute(select(Partner).where(Partner.status == "Active")).unique().scalars():
+        base, number = extras.split_relationship(p.name)
+        if (
+            number
+            and len(number) >= LONG_NUMBER
+            and number in on_bill
+            and _first_word(base) == brand
+        ):
+            hits.append(p)
+    # A "-Dup" copy of the same account never wins over the account itself.
+    kept = [p for p in hits if not DUP.search(p.name)] or hits
+    return kept[0] if len(kept) == 1 else None
+
+
 def match_vendor(
     db: Session,
     name: str | None,
@@ -209,10 +253,24 @@ def match_vendor(
 ) -> dict[str, Any] | None:
     """{id, name, match, confidence[, same_name]} for the FAR vendor on this bill, or None."""
     if gstin and (hit := _by_gstin(db, gstin)):
+        if account := _account_on_bill(db, hit, text, relationship_number):
+            return {
+                "id": account.id,
+                "name": account.name,
+                "match": f"gstin of {hit.name} + account number",
+                "confidence": 0.99,
+            }
         return {"id": hit.id, "name": hit.name, "match": "gstin", "confidence": 0.99}
     vendors = list(db.execute(select(Partner).where(Partner.status == "Active")).unique().scalars())
-    if gstin and (hit := _by_pan(vendors, gstin)):
+    if gstin and (hit := _by_pan(db, vendors, gstin)):
         # Same company, another state's registration (GSTIN characters 3-12 are the PAN).
+        if account := _account_on_bill(db, hit, text, relationship_number):
+            return {
+                "id": account.id,
+                "name": account.name,
+                "match": f"PAN of {hit.name} + account number",
+                "confidence": 0.95,
+            }
         return {"id": hit.id, "name": hit.name, "match": "PAN in GSTIN", "confidence": 0.93}
     # Every name the header could hold, most prominent first (different size / colour /
     # boldness, then the rest): the first one found in the vendor list decides.
