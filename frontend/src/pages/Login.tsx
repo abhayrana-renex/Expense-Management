@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, ShieldCheck, User, WifiOff,
+  AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, User, WifiOff,
 } from "lucide-react";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -99,7 +99,7 @@ export function Login() {
     <div className="auth">
       <div className="auth-art">
         <BrandWatermark className="auth-watermark" />
-        {/* One column: logo, product name, message and stats share the same left edge. */}
+        {/* Just the logo and the product name, centred. */}
         <div className="auth-art-inner">
           <BrandLogo className="auth-logo"
             after={<div className="auth-product">Expense Portal</div>}
@@ -108,14 +108,6 @@ export function Login() {
                 <div className="brand-mark" style={{ background: "#fff", color: "var(--brand-600)" }}>E</div>
                 <div className="brand-name" style={{ color: "#fff" }}>Expense Portal</div>
               </div>} />
-          <h2>Every rupee, approved and accounted for.</h2>
-          <p>Upload a bill, check what was read, and send it for approval. Every step is
-            recorded for audit.</p>
-          <div className="auth-stats">
-            <div><strong>Bills read</strong><span>PDF, photo, Outlook e-mail</span></div>
-            <div><strong>Approvals</strong><span>routed level by level</span></div>
-            <div><strong>Audit trail</strong><span>tamper-evident</span></div>
-          </div>
         </div>
       </div>
 
@@ -130,7 +122,6 @@ export function Login() {
             <BrandMark className="auth-icon"
               fallback={<div className="auth-icon"><KeyRound size={20} /></div>} />
             <h1>Sign in</h1>
-            <p className="muted">Use the username and password the portal admin gave you.</p>
           </div>
 
           {problem && (
@@ -188,13 +179,6 @@ export function Login() {
             {busy ? <><span className="spinner spinner-sm" />Signing in…</>
               : <>Sign in <ArrowRight size={16} /></>}
           </button>
-
-          <div className="auth-foot">
-            <p><ShieldCheck size={14} /> Forgot your password or locked out? Ask the portal admin
-              to reset or unlock it.</p>
-            <p><Lock size={13} /> Never share your password. The portal never asks for it by
-              e-mail or phone.</p>
-          </div>
         </form>
       </div>
     </div>

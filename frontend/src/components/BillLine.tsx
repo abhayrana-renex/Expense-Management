@@ -412,9 +412,7 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
         <label className={`confirm-box ${line.confirmed ? "ok" : ""}`}>
           <input type="checkbox" checked={line.confirmed}
             onChange={(e) => onChange({ confirmed: e.target.checked })} />
-          <span><strong>I have checked these details against the bill.</strong><br />
-            <span className="muted">Required before submitting. What was read and what you
-              changed are both kept in the audit trail.</span></span>
+          <span><strong>I have checked these details against the bill</strong></span>
         </label>
       )}
     </div>
@@ -473,10 +471,9 @@ export function BillDropzone({ onFiles, compact, disabled }: {
       onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) pick(e.dataTransfer.files); }}>
       <div className="dropzone-icon"><Upload size={compact ? 18 : 24} /></div>
       <div>
-        <h3>{compact ? "Add more bills" : "Drop your bills here, or click to choose"}</h3>
-        <p className="muted small" style={{ margin: 0 }}>
-          PDF, JPG, PNG or an <strong>Outlook e-mail</strong> (drag it straight from Outlook)
-          · several at once · we read the vendor, GSTIN, bill no., date and GST for you</p>
+        <h3>{compact ? "Add more bills" : "Drop bills here or click to upload"}</h3>
+        {!compact && <p className="muted small" style={{ margin: 0 }}>
+          PDF · JPG · PNG · Outlook e-mail</p>}
       </div>
       <input ref={input} type="file" hidden multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png,.msg,.eml"
         onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />

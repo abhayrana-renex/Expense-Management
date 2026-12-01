@@ -624,8 +624,7 @@ export function ExpenseForm() {
   const claimFields = (
     <>
       <div className="field-trio">
-      <Field label="Expense head" hint={retiredHead
-        ? "No longer in use - choose a current head" : "Decides who approves (delegation matrix)"}>
+      <Field label="Expense head" hint={retiredHead ? "No longer in use - choose a current head" : undefined}>
         <Select className="select" value={typeId} onChange={(e) => setTypeId(e.target.value)}
           aria-invalid={!!retiredHead}>
           <option value="">Select expense head</option>
@@ -633,13 +632,13 @@ export function ExpenseForm() {
           {heads.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
       </Field>
-      <Field label="Department" hint="Approvals follow this department">
+      <Field label="Department">
         <Select className="select" value={deptId} onChange={(e) => setDeptId(e.target.value)}>
           <option value="">Select department</option>
           {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </Select>
       </Field>
-      <Field label="Branch" hint={branchSource || "From the address on the bill"}>
+      <Field label="Branch" hint={branchSource || undefined}>
         <Select className="select" value={branchId} onChange={(e) => {
           branchTouched.current = true; setBranchSource(""); setBranchId(e.target.value);
         }}>
@@ -654,7 +653,7 @@ export function ExpenseForm() {
           <span className="small">{matrix}</span>
         </div>
       )}
-      <Field label="Bill period from" hint={periodSource || "Optional - billing / service period"}>
+      <Field label="Bill period from" hint={periodSource || undefined}>
         <input className="input" type="date" value={periodFrom}
           onChange={(e) => {
             periodTouched.current = true; setPeriodSource(""); setPeriodFrom(e.target.value);
@@ -699,13 +698,12 @@ export function ExpenseForm() {
         )}
 
         <div className="card">
-          <div className="card-head"><h3>Type of bill</h3>
-            <span className="sub">How was this spend approved?</span></div>
+          <div className="card-head"><h3>Type of bill</h3></div>
           <div className="card-body" style={{ display: "grid", gap: 10 }}>
             <BillTypePicker value={billType} onChange={setBillType} />
             {billType === "PO" && (
               <div className="form-grid form-grid-3">
-                <Field label="PO number" hint="Optional">
+                <Field label="PO number">
                   <input className="input" value={details.po_number} maxLength={60}
                     placeholder="e.g. PO/IT/2026/0042" onChange={(e) => setD({ po_number: e.target.value })} />
                 </Field>
@@ -722,12 +720,12 @@ export function ExpenseForm() {
                   <input className="input" type="date" max={todayIso()} value={details.approval_date}
                     onChange={(e) => setD({ approval_date: e.target.value })} />
                 </Field>
-                <Field label="Amount approved" hint="If the e-mail states one">
+                <Field label="Amount approved">
                   <input className="input num" inputMode="decimal" placeholder="0.00"
                     value={details.approval_amount}
                     onChange={(e) => setD({ approval_amount: e.target.value })} />
                 </Field>
-                <Field label="E-mail subject / reference" hint="Optional">
+                <Field label="E-mail subject / reference">
                   <input className="input" value={details.approval_reference} maxLength={200}
                     placeholder="e.g. Re: Claude Pro for the team"
                     onChange={(e) => setD({ approval_reference: e.target.value })} />
@@ -748,27 +746,20 @@ export function ExpenseForm() {
                   onUploaded={(f) => setBaseDocs((d) => [...d, f])} />
                 {baseDocs.map((d) => <FileChip key={d.id} file={d}
                   onRemove={() => setBaseDocs((ds) => ds.filter((x) => x.id !== d.id))} />)}
-                {!baseDocs.length && <span className="small muted">
-                  Save the approval e-mail as PDF (or a screenshot) - required to submit.</span>}
               </div>
             )}
           </div>
         </div>
 
         <div className="card">
-          <div className="card-head"><h3>{showLines ? "Bill & details" : "Bills"}</h3>
-            <span className="sub">{billType === "CONTRACT"
-              ? "Upload the bill if you have one (optional for contract payments) - we read it for you"
-              : "Upload the invoices - we read the company, GSTIN, bill no., date and GST for you to "
-              + "check"}</span></div>
+          <div className="card-head"><h3>{showLines ? "Bill & details" : "Bills"}</h3></div>
           <div className="card-body">
             {!showLines ? (
               <>
                 <BillDropzone onFiles={readBills} />
                 <div style={{ textAlign: "center", marginTop: 10 }}>
                   <button className="btn btn-ghost btn-sm" onClick={() => setManual(true)}>
-                    {billType === "CONTRACT" ? "No bill? Enter the payment by hand"
-                      : "No bill to upload? Enter it by hand"}</button></div>
+                    Enter by hand</button></div>
               </>
             ) : <>
             {lines.map((l, idx) => (
@@ -845,8 +836,6 @@ export function ExpenseForm() {
               </li>
             ))}
           </ol>
-          <p className="small muted" style={{ marginBottom: 0 }}>Any approver can send it back to you to
-            fix the bill, or ask in the discussion - it is never cancelled. Follow it on the expense page.</p>
         </Modal>
       )}
     </>

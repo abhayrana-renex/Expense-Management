@@ -25,10 +25,10 @@ export function BillTypePicker({ value, onChange }: { value: BillType;
     <div className="type-picker" role="radiogroup" aria-label="Type of bill">
       {(Object.keys(BILL_TYPES) as BillType[]).map((t) => (
         <button key={t} type="button" role="radio" aria-checked={value === t}
+          title={BILL_TYPES[t].blurb}
           className={`type-card ${value === t ? "on" : ""}`} onClick={() => onChange(t)}>
           <span className="type-icon">{BILL_TYPES[t].icon}</span>
-          <span><strong>{BILL_TYPES[t].label}</strong>
-            <span className="cell-sub">{BILL_TYPES[t].blurb}</span></span>
+          <strong>{BILL_TYPES[t].label}</strong>
         </button>
       ))}
     </div>
