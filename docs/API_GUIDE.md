@@ -120,8 +120,11 @@ and each level's approval limit - so the person sees it before submitting.
 company's delegation sheet), `sort_order` and `limits[]`: one cell per level (HOD / CFO / MD)
 with `mode` LIMIT (`limit_amount`), ACTUAL, POLICY (`basis_text`), NIL or NA.
 A head with a matrix is routed by it, whatever `APPROVAL_ROUTING` says: levels in rank order,
-NIL / NA left out, each approves in turn, stopping at the first LIMIT that covers the total or at
-the first POLICY level; ACTUAL never stops (Actual / Actual / Actual = all three). The approver
+NIL / NA left out. The first level always approves; after it, a LIMIT the total is above is left
+out (that level may not approve so much). The route ends at the first LIMIT that covers the total
+or at the first POLICY level; ACTUAL approves and never ends it (Actual / Actual / Actual = all
+three). Recruitment 50,000 / 1,50,000 / 5,00,000: 40,000 -> HOD; 1,20,000 -> HOD, CFO;
+3,00,000 -> HOD, MD. The approver
 at a level is the claim department's approval rule for that level (its amounts are not used).
 A total above the last limit -> `AMOUNT_EXCEEDS_APPROVAL_LIMIT`; NIL / NA everywhere ->
 `NO_APPROVAL_MAPPING`. One person at two consecutive levels approves once (the lower step is

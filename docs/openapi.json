@@ -4580,7 +4580,7 @@
             "title": "Limit Amount"
           },
           "mode": {
-            "description": "LIMIT up to limit_amount (then on to the next level); ACTUAL any amount (still goes on); POLICY as per policy (this level is final); NIL / NA not on the route",
+            "description": "LIMIT up to limit_amount (above it the level is left out, except the first level, and a higher level approves); ACTUAL any amount (still goes on); POLICY as per policy (this level is final); NIL / NA not on the route",
             "enum": [
               "LIMIT",
               "ACTUAL",
@@ -13455,7 +13455,7 @@
     },
     "/api/masters/expense-types/{type_id}/delegation": {
       "put": {
-        "description": "One entry per approval level; levels left out keep their cell. Route: levels in rank order, NIL / NA left out; each approves in turn, stopping at the first LIMIT that covers the total or the first POLICY level; ACTUAL never stops. Changes never rewrite a cell: the old one is deactivated and audited. Claims already submitted keep their route.",
+        "description": "One entry per approval level; levels left out keep their cell. Route: levels in rank order, NIL / NA left out; the first level always approves; after it a LIMIT the total is above is left out; the route ends at the first LIMIT that covers the total or the first POLICY level; ACTUAL approves and never ends it. Changes never rewrite a cell: the old one is deactivated and audited. Claims already submitted keep their route.",
         "operationId": "set_delegation_api_masters_expense_types__type_id__delegation_put",
         "parameters": [
           {

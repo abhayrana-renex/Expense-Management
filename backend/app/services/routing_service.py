@@ -16,9 +16,12 @@ matrix the next level on the route simply takes it (nothing is added), unless no
 
 Expense heads with a delegation matrix (expense_head_limits) override all of the above,
 whatever APPROVAL_ROUTING says. The levels are walked in rank order (HOD -> CFO -> MD):
-NIL / NA levels are left out; every other level approves in turn and the walk stops at the
-first LIMIT that covers the total, or at the first POLICY level. ACTUAL never stops it, so
-Actual / Actual / Actual means all three. Who approves at a level is the department's
+NIL / NA levels are left out. The first level always approves. After it, a LIMIT level the
+total is above is left out (it may not approve that much); the walk stops at the first LIMIT
+that covers the total, or at the first POLICY level. ACTUAL approves and never stops it, so
+Actual / Actual / Actual means all three. Recruitment 50,000 / 1,50,000 / 5,00,000:
+40,000 -> HOD; 1,20,000 -> HOD, CFO; 3,00,000 -> HOD, MD. Who approves at a level is the
+department's
 approval rule for that level (the department's own HOD); its amount band is not used.
 """
 
@@ -203,10 +206,13 @@ def _head_cells(expense: Expense, cells: list[ExpenseHeadLimit]) -> list[Expense
         )
     route: list[ExpenseHeadLimit] = []
     for cell in on:
+        final = cell.mode == "POLICY" or (cell.mode == "LIMIT" and total <= cell.limit_amount)
+        if cell.mode == "LIMIT" and not final and route:
+            continue  # above this level's limit: left out (only the first level always sees it)
         route.append(cell)
-        if cell.mode == "POLICY" or (cell.mode == "LIMIT" and total <= cell.limit_amount):
+        if final:
             return route
-    last = route[-1]
+    last = on[-1]
     if last.mode == "LIMIT" and total > last.limit_amount:
         raise AppError(
             422,

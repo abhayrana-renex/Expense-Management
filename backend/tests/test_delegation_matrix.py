@@ -1,8 +1,9 @@
 """Delegation matrix per expense head: HOD -> CFO -> MD, by the head's own limits.
 
-The walk goes up the levels in order, leaves out NIL / NA, and stops at the first limit that
-covers the total or at the first 'As per Policy' level; 'Actual' never stops it. The approver
-at each level is the department's own (e.g. its HOD).
+The walk goes up the levels in order and leaves out NIL / NA. The first level always sees the
+claim; after it, a level whose limit the total is above is left out. It ends at the first limit
+that covers the total or at the first 'As per Policy' level; 'Actual' approves and never ends it.
+The approver at each level is the department's own (e.g. its HOD).
 """
 
 from decimal import Decimal
@@ -90,7 +91,7 @@ def approving(api, expense_id, user="user1"):
         ("10000.00", ["L1"]),  # within the HOD's 25,000
         ("25000.00", ["L1"]),  # the limit itself is included
         ("30000.00", ["L1", "L2"]),  # HOD, then the CFO (up to 50,000) is final
-        ("80000.00", ["L1", "L2", "L3"]),  # above the CFO: MD (Actual)
+        ("80000.00", ["L1", "L3"]),  # above the CFO's 50,000: HOD, then MD (Actual)
     ],
 )
 def test_limits_walk_up_and_stop_at_the_first_that_covers(api, org, amount, levels):
@@ -167,9 +168,29 @@ def test_one_person_at_two_levels_approves_once(api, org, db):
     assert r.json()["status"] == "APPROVED"
 
 
+@pytest.mark.parametrize(
+    ("amount", "levels"),
+    [
+        ("40000.00", ["L1"]),  # HOD's 50,000 covers it
+        ("120000.00", ["L1", "L2"]),  # HOD sees it, CFO's 1,50,000 covers it
+        ("300000.00", ["L1", "L3"]),  # above the CFO's limit: HOD, then straight to the MD
+    ],
+)
+def test_recruitment_levels_above_their_limit_are_left_out(api, org, amount, levels):
+    head(api, org, "T-RECR", "50,000", "1,50,000", "5,00,000")
+    exp = api.new_expense("user1", [amount], submit=True, type_code="T-RECR")
+    assert approving(api, exp["id"]) == levels
+
+
+def test_first_level_on_the_route_always_sees_it(api, org):
+    head(api, org, "T-CLOUD", "NIL", "5,00,000", "10,00,000")  # no HOD: the CFO comes first
+    exp = api.new_expense("user1", ["800000.00"], submit=True, type_code="T-CLOUD")
+    assert approving(api, exp["id"]) == ["L2", "L3"]
+
+
 def test_full_walk_hod_cfo_md(api, org):
-    head(api, org, "T-ELEC", "25,000", "50,000", "Actual")
-    exp = api.new_expense("user1", ["80000.00"], submit=True, type_code="T-ELEC")
+    head(api, org, "T-RENT", "Actuals", "Actuals", "Actuals")
+    exp = api.new_expense("user1", ["80000.00"], submit=True, type_code="T-RENT")
     for who, nxt in ((HOD, "PENDING_L2"), (CFO, "PENDING_L3"), (MD, "APPROVED")):
         r = api.act(who, exp["id"], "approve")
         assert r.status_code == 200, r.text

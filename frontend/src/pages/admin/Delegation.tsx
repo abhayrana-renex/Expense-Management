@@ -8,7 +8,7 @@ import { Empty, ErrorAlert, Field, Modal, PageHead, Skeleton, useToast } from ".
 import { cellText, sortHeads } from "../../lib/delegation";
 
 const MODES: { value: HeadLimitMode; label: string }[] = [
-  { value: "LIMIT", label: "Up to an amount" },
+  { value: "LIMIT", label: "Up to an amount (left out above it)" },
   { value: "ACTUAL", label: "Actual (any amount, then next level)" },
   { value: "POLICY", label: "As per policy (final)" },
   { value: "NIL", label: "NIL (not on the route)" },
@@ -52,9 +52,10 @@ export function Delegation() {
   return (
     <>
       <PageHead title="Delegation matrix"
-        subtitle={"Who approves each expense head, by amount. A claim goes up the levels in order, "
-          + "stopping at the first limit that covers it or at an 'As per policy' level; 'Actual' "
-          + "approves any amount and passes it on; NIL / NA levels are left out. The approver at "
+        subtitle={"Who approves each expense head, by amount. The first level always sees the "
+          + "claim; then it goes to the level whose limit covers it (levels whose limit it is "
+          + "above are left out) or to an 'As per policy' level; 'Actual' approves any amount and "
+          + "passes it on; NIL / NA levels are left out. The approver at "
           + "each level is the claim department's own (Approval policies)."} />
       <div className="card">
         <div className="filters">

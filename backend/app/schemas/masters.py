@@ -204,7 +204,8 @@ class ExpenseTypeOut(LocalOut):
 class HeadLimitIn(BaseModel):
     level_id: int
     mode: HeadLimitMode = Field(
-        description="LIMIT up to limit_amount (then on to the next level); ACTUAL any amount "
+        description="LIMIT up to limit_amount (above it the level is left out, except the "
+        "first level, and a higher level approves); ACTUAL any amount "
         "(still goes on); POLICY as per policy (this level is final); NIL / NA not on the route"
     )
     limit_amount: Money | None = None

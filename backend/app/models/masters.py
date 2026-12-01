@@ -188,7 +188,8 @@ HEAD_LIMIT_MODES = ("LIMIT", "ACTUAL", "POLICY", "NIL", "NA")
 class ExpenseHeadLimit(IdMixin, TimestampMixin, Base):
     """Delegation matrix cell: how far one approval level may approve one expense head.
 
-    LIMIT  - approves up to limit_amount; above it the claim goes on to the next level.
+    LIMIT  - approves up to limit_amount. Above it the level is left out of the route (unless it
+             is the first level, which always sees the claim) and a higher level approves.
     ACTUAL - approves any amount, and the claim still goes on to the next level.
     POLICY - "As per Policy / Computed Liability / Fee & ROI Grid": this level is final.
     NIL/NA - not on the route.

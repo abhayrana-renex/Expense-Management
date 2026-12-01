@@ -168,8 +168,9 @@ for _spec in master_service.MASTERS.values():
     tags=["Masters: Expense type"],
     summary="Set an expense head's delegation matrix (HOD / CFO / MD)",
     description="One entry per approval level; levels left out keep their cell. Route: levels "
-    "in rank order, NIL / NA left out; each approves in turn, stopping at the first LIMIT "
-    "that covers the total or the first POLICY level; ACTUAL never stops. Changes never "
+    "in rank order, NIL / NA left out; the first level always approves; after it a LIMIT "
+    "the total is above is left out; the route ends at the first LIMIT that covers the total "
+    "or the first POLICY level; ACTUAL approves and never ends it. Changes never "
     "rewrite a cell: the old one is deactivated and audited. Claims already submitted keep "
     "their route.",
 )
