@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { BrandLogo, BrandMark } from "../components/Brand";
+import { BrandLogo, BrandMark, BrandWatermark } from "../components/Brand";
 
 /** What went wrong, in words a person can act on. The server never says whether the
  *  username or the password was wrong (that would let anyone list valid usernames), so
@@ -89,20 +89,24 @@ export function Login() {
   return (
     <div className="auth">
       <div className="auth-art">
-        <BrandLogo className="auth-logo"
-          after={<div className="auth-product">Expense Portal</div>}
-          fallback={
-            <div className="brand" style={{ padding: 0 }}>
-              <div className="brand-mark" style={{ background: "#fff", color: "var(--brand-600)" }}>E</div>
-              <div className="brand-name" style={{ color: "#fff" }}>Expense Portal</div>
-            </div>} />
-        <h2>Every rupee, approved and accounted for.</h2>
-        <p>Upload a bill, check what was read, and send it for approval. Every step is
-          recorded for audit.</p>
-        <div className="auth-stats">
-          <div><strong>Bills read</strong><span>PDF, photo, Outlook e-mail</span></div>
-          <div><strong>Approvals</strong><span>routed level by level</span></div>
-          <div><strong>Audit trail</strong><span>tamper-evident</span></div>
+        <BrandWatermark className="auth-watermark" />
+        {/* One column: logo, product name, message and stats share the same left edge. */}
+        <div className="auth-art-inner">
+          <BrandLogo className="auth-logo"
+            after={<div className="auth-product">Expense Portal</div>}
+            fallback={
+              <div className="brand" style={{ padding: 0 }}>
+                <div className="brand-mark" style={{ background: "#fff", color: "var(--brand-600)" }}>E</div>
+                <div className="brand-name" style={{ color: "#fff" }}>Expense Portal</div>
+              </div>} />
+          <h2>Every rupee, approved and accounted for.</h2>
+          <p>Upload a bill, check what was read, and send it for approval. Every step is
+            recorded for audit.</p>
+          <div className="auth-stats">
+            <div><strong>Bills read</strong><span>PDF, photo, Outlook e-mail</span></div>
+            <div><strong>Approvals</strong><span>routed level by level</span></div>
+            <div><strong>Audit trail</strong><span>tamper-evident</span></div>
+          </div>
         </div>
       </div>
 

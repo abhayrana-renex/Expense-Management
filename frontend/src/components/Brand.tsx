@@ -38,6 +38,14 @@ export function BrandLogo({ className = "", fallback = null, after = null }: {
   );
 }
 
+/** The emblem as a large decorative background (sign-in panel); nothing when absent. */
+export function BrandWatermark({ className = "" }: { className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return <img className={className} src={BRAND.mark} alt="" aria-hidden
+    onError={() => setFailed(true)} />;
+}
+
 /** Use the company icon in the browser tab when this installation has one (call once). */
 export function applyBrandIcon(): void {
   if (typeof document === "undefined" || document.querySelector("link[data-brand-icon]")) return;
