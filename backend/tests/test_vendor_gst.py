@@ -409,3 +409,38 @@ def test_canonical_name_is_ambiguous_when_far_has_both(db, tmp_path):
     db.flush()
     vendor_gst_list.run(db, _list(tmp_path, [("Pixel Computers (Admin)", CLOUD_DL)]), True, None)
     assert _regs(db, a) == [] and _regs(db, b) == []
+
+
+def test_list_creates_missing_vendors_with_their_gstins(db, skyfone, tmp_path):
+    rows = [
+        ("Nova Office Supplies", CLOUD_DL),
+        ("nova office supplies", CLOUD_MH),
+        ("Cloudnet Data Services", HARYANA),
+        ("Second Nova", CLOUD_DL),
+    ]
+    report = vendor_gst_list.run(db, _list(tmp_path, rows), True, None, create_missing=True)
+    nova = db.execute(select(Partner).where(Partner.name == "Nova Office Supplies")).scalar_one()
+    assert (nova.type, nova.status) == ("Vendor", "Active")  # the FAR way
+    assert _regs(db, nova) == [CLOUD_DL, CLOUD_MH]  # one vendor for both spellings
+    assert _regs(db, skyfone["Cloudnet Data Services"]) == [HARYANA]
+    second = db.execute(select(Partner).where(Partner.name == "Second Nova")).scalar_one()
+    assert _regs(db, second) == []  # its GSTIN is Nova's: reported, not taken
+    assert f"  = {CLOUD_DL} kept on Nova Office Supplies; also listed for Second Nova" in report
+    assert "  + new FAR vendor: Nova Office Supplies" in report
+    created = db.execute(
+        select(AuditLog).where(
+            AuditLog.action == "MASTER_CREATED", AuditLog.entity_id == str(nova.id)
+        )
+    ).scalar_one()
+    assert created.details["shared_with_far"] is True
+    # Running it again creates nothing new.
+    again = vendor_gst_list.run(db, _list(tmp_path, rows), True, None, create_missing=True)
+    assert again[0] == "0 new FAR vendors created from the list, 0 not created"
+
+
+def test_list_create_missing_dry_run_creates_nothing(db, tmp_path):
+    rows = [("Nova Office Supplies", CLOUD_DL), ("Second Nova", CLOUD_MH)]
+    dry = vendor_gst_list.run(db, _list(tmp_path, rows), False, None, create_missing=True)
+    assert dry[0] == "2 new FAR vendors created from the list, 0 not created"
+    assert dry[-1] == "DRY RUN (nothing saved; add --apply)"
+    assert db.execute(select(Partner).where(Partner.name == "Nova Office Supplies")).first() is None

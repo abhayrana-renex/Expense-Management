@@ -20,13 +20,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.security import utcnow
 from app.models import Partner, User, VendorGstRegistration
-from app.services import audit_service, vendor_master_service
+from app.services import audit_service, master_service, vendor_master_service
 from app.services.bills import gstin as gst
 from app.services.delegation_import import read_rows
 
@@ -101,6 +103,9 @@ class Plan:
     shared: list[tuple[str, str, str]] = field(default_factory=list)  # gstin, kept, skipped
     ours: list[tuple[str, str]] = field(default_factory=list)  # our own GSTIN on a vendor row
     close: dict[str, str] = field(default_factory=dict)  # list name -> FAR name (spelling)
+    # Names with no FAR vendor -> their GSTINs (first spelling of each name, file order).
+    missing: dict[str, list[str]] = field(default_factory=dict)
+    not_created: list[tuple[str, str]] = field(default_factory=list)  # name, why
 
 
 CLOSE = 0.95  # "ACMEl Traders" = "ACMEI Traders"; 0.94 already pairs different parties
@@ -165,6 +170,10 @@ def plan(db: Session, rows: list[list[object]]) -> Plan:
             out.close[name] = vendor.name
         if vendor is None:
             out.unmatched[name] += 1
+            spelt = next((n for n in out.missing if norm(n) == norm(name)), name)
+            gstins = out.missing.setdefault(spelt, [])
+            if value not in gstins:
+                gstins.append(value)
             continue
         if (vendor.id, value) in seen:
             continue
@@ -177,14 +186,55 @@ def plan(db: Session, rows: list[list[object]]) -> Plan:
     return out
 
 
+def _create_missing(db: Session, p: Plan, actor: User | None, source: str) -> list[str]:
+    """Each listed party that is not a FAR vendor becomes one (the FAR way: Active, case-
+    insensitive duplicate check, audited) and gets its GSTINs. Returns the names created."""
+    from app.schemas.masters import VendorIn
+
+    spec = master_service.MASTERS["vendors"]
+    taken = {g for _, g in p.pairs}
+    created: list[str] = []
+    for name, gstins in p.missing.items():
+        try:
+            with db.begin_nested():  # one refused name never spoils the rest
+                vendor = master_service.insert(db, actor, spec, VendorIn(name=name[:200]))
+        except AppError as err:  # e.g. created meanwhile under the same name
+            p.not_created.append((name, err.detail))
+            continue
+        except ValidationError:  # e.g. a row with a GSTIN but no name
+            p.not_created.append((name or "(no name)", f"not a usable vendor name: {gstins}"))
+            continue
+        created.append(name)
+        for value in gstins:
+            if value in taken:
+                kept = next(v.name for v, g in p.pairs if g == value)
+                p.shared.append((value, kept, name))
+                continue
+            taken.add(value)
+            p.pairs.append((vendor, value))
+    done = {norm(n) for n in created}
+    p.unmatched = Counter({n: c for n, c in p.unmatched.items() if norm(n) not in done})
+    audit_service.record(
+        db,
+        "VENDORS_CREATED_FROM_LIST",
+        "vendor",
+        None,
+        actor=actor,
+        details={"file": source, "created": len(created)},
+    )
+    return created
+
+
 def run(
     db: Session,
     path: Path,
     apply: bool,
     actor: User | None,
     release_vendor_id: int | None = None,
+    create_missing: bool = False,
 ) -> list[str]:
     p = plan(db, read_rows(path))
+    created = _create_missing(db, p, actor, path.name) if create_missing else []
     wanted = {g: v for v, g in p.pairs}
     added = moved = kept = reactivated = conflicts = 0
     report: list[str] = []
@@ -292,7 +342,15 @@ def run(
         *[f"  = {v} kept on {a}; also listed for {b}" for v, a, b in p.shared],
         *[f"  - our own GSTIN, not given to a vendor: {n} -> {v}" for n, v in p.ours],
         *[f"  ~ same vendor, written differently: {a} -> {b}" for a, b in sorted(p.close.items())],
+        *[f"  + new FAR vendor: {n}" for n in created],
+        *[f"  ! not created: {n} ({why})" for n, why in p.not_created],
     ]
+    if create_missing:
+        report.insert(
+            0,
+            f"{len(created)} new FAR vendors created from the list, "
+            f"{len(p.not_created)} not created",
+        )
     if apply:
         db.commit()
         report.append("APPLIED")

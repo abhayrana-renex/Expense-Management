@@ -225,6 +225,15 @@ def _snapshot(obj: Any, keys: Any) -> dict[str, Any]:
 
 
 def create(db: Session, actor: Principal, spec: MasterSpec, data: BaseModel) -> Any:
+    obj = insert(db, actor.user, spec, data)
+    db.commit()
+    db.expire_all()
+    return get(db, spec, obj.id)
+
+
+def insert(db: Session, actor_user: Any, spec: MasterSpec, data: BaseModel) -> Any:
+    """Add one master row the FAR way (duplicate check, Active, profile, audit); the caller
+    commits - so a bulk load is one transaction."""
     values, profile = _split(spec, _normalise(spec, data.model_dump()))
     _check_refs(db, values)
     _check_unique(db, spec, values, None)
@@ -239,12 +248,10 @@ def create(db: Session, actor: Principal, spec: MasterSpec, data: BaseModel) -> 
         "MASTER_CREATED",
         spec.key,
         obj.id,
-        actor=actor.user,
+        actor=actor_user,
         details={"shared_with_far": spec.shared, **values, **profile},
     )
-    db.commit()
-    db.expire_all()
-    return get(db, spec, obj.id)
+    return obj
 
 
 def update(db: Session, actor: Principal, spec: MasterSpec, obj_id: int, data: BaseModel) -> Any:

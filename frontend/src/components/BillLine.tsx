@@ -310,6 +310,11 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
   const read = !!line.fields;
   const total = sumMoney([line.taxable_amount, line.cgst_amount, line.sgst_amount, line.igst_amount]);
   const vendorMatch = line.fields?.vendor_id;
+  // Vendor master check, shown on the GSTIN and Vendor fields: green once the line has a
+  // vendor from the master (matched from the bill's GSTIN, or picked); red while the bill
+  // names a supplier that is not matched yet.
+  const master = vendorRow ? "is-matched"
+    : line.supplier_gstin || line.supplier_name ? "is-unmatched" : "";
   // Vendors the reader found for this bill (same name, brand, first name, relationship no.):
   // listed first in the vendor dropdown. Only Active vendors still in the list are shown.
   const suggestedIds = new Set(
@@ -339,11 +344,11 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
           <input className="input" value={line.supplier_name} maxLength={200}
             onChange={(e) => onChange({ supplier_name: e.target.value })} /></LField>
         <LField line={line} name="supplier_gstin" label="Supplier GSTIN">
-          <input className="input" value={line.supplier_gstin} maxLength={15}
+          <input className={`input ${master}`} value={line.supplier_gstin} maxLength={15}
             aria-invalid={line.supplier_gstin !== "" && !GSTIN_RE.test(line.supplier_gstin)}
             onChange={(e) => onChange({ supplier_gstin: e.target.value.toUpperCase().trim() })} /></LField>
         <LField line={line} name="vendor_id" label="Vendor">
-          <Select className="select" value={line.vendor_id}
+          <Select className={`select ${master}`} value={line.vendor_id}
             onChange={(e) => {
               const v = vendors.find((x) => String(x.id) === e.target.value);
               onChange({ vendor_id: e.target.value,

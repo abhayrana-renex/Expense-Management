@@ -49,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Vendor whose earlier GSTINs this list replaces (moved or switched off)",
     )
+    gst_list.add_argument(
+        "--create-missing",
+        action="store_true",
+        help="Create each listed party that is not a FAR vendor (as a new FAR vendor)",
+    )
     gst_list.add_argument("--apply", action="store_true", help="Save (default: dry run)")
     args = parser.parse_args(argv)
 
@@ -58,7 +63,12 @@ def main(argv: list[str] | None = None) -> int:
         with SessionLocal() as db:
             try:
                 report = vendor_gst_list.run(
-                    db, Path(args.file), args.apply, _admin(db), args.release_vendor_id
+                    db,
+                    Path(args.file),
+                    args.apply,
+                    _admin(db),
+                    args.release_vendor_id,
+                    args.create_missing,
                 )
             except ValueError as err:
                 db.rollback()
