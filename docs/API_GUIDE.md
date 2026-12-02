@@ -166,7 +166,12 @@ GSTINs are validated with their check digit (OCR misreads are repaired only when
 then matches); amounts are cross-checked (taxable + GST = total).
 
 **Branch from the bill's address** (`fields.branch_id`, with `label` = branch name;
-`services/bills/branch.py`). The branch names in FAR are matched, as whole words, against:
+`services/bills/branch.py`). When the bill carries our GSTIN, its state code (09 = Uttar
+Pradesh) limits the candidates to that state's branches (`branch_profiles.state_code`, set with
+`app.cli set-branch-states`): a branch named on the bill scores 0.95 (billing address) or 0.8
+(elsewhere on the bill), the only branch of that state 0.75, none named -> the fallback. A city
+in another state (the seller's, say) never wins. Without our GSTIN, the branch names in FAR are
+matched, as whole words, against:
 1. the "Bill to / Ship to / Consignee / Customer / Consumer" block and the lines around our own
    GSTIN (confidence 0.85; 0.7 when OCR ran the words together, e.g. `TONKROADJAIPUR`);
 2. else the rest of the bill, never the seller's letterhead, bank, jurisdiction, CIN/PAN or

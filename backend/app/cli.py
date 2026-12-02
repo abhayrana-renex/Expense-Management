@@ -55,8 +55,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Create each listed party that is not a FAR vendor (as a new FAR vendor)",
     )
     gst_list.add_argument("--apply", action="store_true", help="Save (default: dry run)")
+    states = sub.add_parser(
+        "set-branch-states",
+        help="Set each branch's GST state code and city (BRANCH, STATE_CODE, CITY .csv)",
+    )
+    states.add_argument("file", help="e.g. imports/branch_states.csv (keep it in imports/)")
+    states.add_argument("--apply", action="store_true", help="Save (default: dry run)")
     args = parser.parse_args(argv)
 
+    if args.command == "set-branch-states":
+        from app.services import branch_states
+
+        with SessionLocal() as db:
+            print("\n".join(branch_states.run(db, Path(args.file), args.apply, _admin(db))))
+        return 0
     if args.command == "import-vendor-gst-list":
         from app.services import vendor_gst_list
 

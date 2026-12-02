@@ -212,3 +212,72 @@ def test_read_bill_api_returns_the_branch(api, branches, monkeypatch):
         "source": "billing address on the bill",
         "label": "KOTA",
     }
+
+
+# ---------- the GST state on the bill narrows the branches ----------
+
+UP, CG = "09AAACD1234A1ZF", "22AAACD1234A1ZR"  # our registrations in UP and Chhattisgarh
+
+
+@pytest.fixture()
+def states(db, branches):
+    """FAR replica + test branches with their GST states (branch_profiles)."""
+    from app.models import BranchProfile
+
+    extra = {}
+    for i, name in enumerate(["LUCKNOW", "AGRA", "RAIPUR"]):
+        b = Branch(name=name, code=950 + i, status="Active")
+        db.add(b)
+        db.flush()
+        extra[name] = b
+    for name, code in [("JAIPUR", "08"), ("KOTA", "08"), ("GURGAON", "06"), ("MUMBAI", "27")]:
+        db.add(BranchProfile(branch_id=branches[name].id, state_code=code))
+    for name, code in [("LUCKNOW", "09"), ("AGRA", "09"), ("RAIPUR", "22")]:
+        db.add(BranchProfile(branch_id=extra[name].id, state_code=code))
+    db.flush()
+    return {**branches, **extra}
+
+
+def test_named_branch_in_the_bills_gst_state(db, states):
+    text = _bill(
+        "Awadh Stationers\nGSTIN: 09AABCA1111A1Z0\nHazratganj, Lucknow",
+        f"Bill To: Demo Housing Finance\nGomti Nagar, Lucknow 226010\nGSTIN: {UP}",
+    )
+    g = _guess(db, text, UP)
+    assert (g.branch_id, g.confidence) == (states["LUCKNOW"].id, 0.95)
+    assert g.source == "billing address + GST state 09 (Uttar Pradesh)"
+
+
+def test_a_city_in_another_state_never_wins(db, states):
+    """A Jaipur vendor billing our UP office: the seller's Jaipur is not our branch."""
+    text = _bill(
+        "Pink City Traders, MI Road, Jaipur\nGSTIN: 08AABCP2222B1Z0",
+        f"Bill To: Demo Housing Finance\nSanjay Place, Agra\nGSTIN: {UP}",
+        "Delivered from our Jaipur warehouse",
+    )
+    g = _guess(db, text, UP)
+    assert g.name == "AGRA"
+
+
+def test_state_with_branches_but_none_named_goes_to_head_office(db, states):
+    text = _bill(
+        SELLER_MUMBAI, f"Bill To: Demo Housing Finance\nGSTIN: {UP}", "Jaipur office supplies"
+    )  # Jaipur is in Rajasthan, not UP
+    g = _guess(db, text, UP)
+    assert (g.name, g.source) == (
+        "HEAD OFFICE",
+        "GST state 09 (Uttar Pradesh): 2 branches there, none named on the bill",
+    )
+
+
+def test_the_only_branch_in_the_state(db, states):
+    text = _bill(SELLER_MUMBAI, f"Bill To: Demo Housing Finance\nGSTIN: {CG}")
+    g = _guess(db, text, CG)
+    assert (g.name, g.confidence) == ("RAIPUR", 0.75)
+    assert g.source == "the only branch in Chhattisgarh (GST state 22 (Chhattisgarh))"
+
+
+def test_without_our_gstin_every_branch_is_a_candidate(db, states):
+    text = _bill(SELLER_MUMBAI, "Bill To: Demo Housing Finance\nNear Bus Stand, Kota 324001")
+    assert _guess(db, text, None).name == "KOTA"
+    assert _guess(db, text, "09NOTAGSTIN").name == "KOTA"  # an unreadable GSTIN: as before

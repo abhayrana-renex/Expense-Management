@@ -4,6 +4,8 @@ A bill addressed to a branch names its town or locality ("Bill to: Demo Housing 
 Shop 4, Station Road, Kota"). Branch names in FAR are mostly that town ("KOTA", "LOWER
 PAREL", "DELHI - VASANT KUNJ"), so the bill's words are matched against them:
 
+0. Our GSTIN on the bill names the state (09 = Uttar Pradesh): only branches of that state
+   (branch_profiles.state_code) are candidates, and a named one is near-certain.
 1. The buyer's part of the bill first: the lines under "Bill to / Ship to / Consignee /
    Customer / Consumer / Details of receiver", and the lines around our own GSTIN.
 2. Otherwise anywhere on the bill except the seller's letterhead (the top lines and the
@@ -23,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import Branch
+from app.services.bills import gstin as gst
 from app.services.bills import parser
 
 BUYER = re.compile(
@@ -173,25 +176,57 @@ def fallback(db: Session) -> tuple[int, str] | None:
     return (row[0], row[1]) if row else None
 
 
+def _state(buyer_gstin: str | None) -> tuple[str, str] | None:
+    """(code, name) of the state the bill is addressed to: our GSTIN on it says where."""
+    value = (buyer_gstin or "").strip().upper()
+    if not gst.is_valid(value) or value[:2] not in gst.STATE_CODES:
+        return None
+    return value[:2], gst.STATE_CODES[value[:2]]
+
+
 def guess(db: Session, text: str, buyer_gstin: str | None) -> Guess | None:
+    """The branch a bill is for. With our GSTIN on the bill (09 = Uttar Pradesh) only that
+    state's branches are candidates (branch_profiles.state_code), so "Lucknow" on a bill to
+    09... is LUCKNOW for sure and a city in another state - the seller's, say - never wins.
+    Without it, every branch is a candidate (as before)."""
     lines = [ln for ln in (text or "").splitlines() if ln.strip()]
     home = fallback(db)
-    branches = [
-        (b.id, b.name)
+    rows = [
+        (b.id, b.name, b.state_code)
         for b in db.execute(select(Branch).where(Branch.is_active)).scalars()
         if not home or b.id != home[0]  # the fallback is what "no match" means
     ]
     _, _, seller_idx = parser._gstin_roles(lines, settings.company_gstins)
     buyer = "\n".join(_buyer_lines(lines, buyer_gstin))
+    other = "\n".join(_other_lines(lines, seller_idx))
+    state = _state(buyer_gstin)
+    in_state = [(i, n) for i, n, s in rows if state and s == state[0]]
+    if in_state:
+        code, name = state
+        tag = f"GST state {code} ({name})"
+        for part, glued, conf, source in (
+            (buyer, False, 0.95, f"billing address + {tag}"),
+            (buyer, True, 0.85, f"billing address + {tag} - check it"),
+            (other, False, 0.8, f"name on the bill + {tag}"),
+            (other, True, 0.7, f"name on the bill + {tag} - check it"),
+        ):
+            if hit := _best(part, in_state, glued):
+                return Guess(hit[0], hit[1], conf, source)
+        if len(in_state) == 1:
+            return Guess(*in_state[0], 0.75, f"the only branch in {name} ({tag})")
+        if home:
+            return Guess(
+                home[0],
+                home[1],
+                0.3,
+                f"{tag}: {len(in_state)} branches there, none named on the bill",
+            )
+        return None
+    branches = [(i, n) for i, n, _ in rows]
     for part, glued, conf, source in (
         (buyer, False, 0.85, "billing address on the bill"),
         (buyer, True, 0.7, "billing address on the bill (words run together) - check it"),
-        (
-            "\n".join(_other_lines(lines, seller_idx)),
-            False,
-            0.5,
-            "an address on the bill - check it",
-        ),
+        (other, False, 0.5, "an address on the bill - check it"),
     ):
         hit = _best(part, branches, glued)
         if hit:
