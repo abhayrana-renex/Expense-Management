@@ -309,6 +309,29 @@ def _bill_period_issues(expense: Expense) -> list[ValidationIssue]:
     return []
 
 
+def _gstin_master_issues(db: Session, item: ExpenseItem) -> list[ValidationIssue]:
+    """The bill's GSTIN against the chosen vendor's GSTINs in the vendor master (the same
+    check the form shows live). A warning: approvers see it; a new state registration is
+    added to the vendor master, not forced through here."""
+    from app.services import vendor_gstin_check
+
+    if not item.supplier_gstin:
+        return []
+    c = vendor_gstin_check.check(db, item.supplier_gstin, item.vendor_id)
+    if c.status not in ("other_vendor", "not_in_master", "registered_to"):
+        return []
+    return [
+        ValidationIssue(
+            code="GSTIN_NOT_IN_VENDOR_MASTER",
+            severity="WARN",
+            field="supplier_gstin",
+            item_id=item.id,
+            line_no=item.line_no,
+            message=f"Line {item.line_no}: {c.message} ({c.gstin})",
+        )
+    ]
+
+
 def _was_read(db: Session, item: ExpenseItem) -> bool:
     ids = [d.id for d in item.documents]
     return (
@@ -383,6 +406,7 @@ def validate_for_submit(db: Session, expense: Expense) -> list[ValidationIssue]:
             block("MISSING_BILL", f"Line {item.line_no}: upload the bill (PDF)", item, "documents")
         issues.extend(_gst_issues(expense, item))
         issues.extend(_rate_issues(item))
+        issues.extend(_gstin_master_issues(db, item))
     issues.extend(_duplicate_bill_issues(db, expense))
 
     if expense.items and expense.total_amount > 0:

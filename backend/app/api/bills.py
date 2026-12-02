@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import Principal, require
 from app.schemas.common import ERROR_RESPONSES, ErrorResponse
+from app.services import vendor_gstin_check
 from app.services.bills import service
 
 router = APIRouter(prefix="/bills", tags=["Bill reader"], responses=ERROR_RESPONSES)
@@ -137,6 +138,35 @@ def read_email(
     data = file.file.read(settings.max_email_bytes + 1)
     service.rate_check(principal)
     return service.import_email(db, principal, file.filename or "", data)
+
+
+class GstinCheckOut(BaseModel):
+    status: str
+    message: str
+    gstin: str | None = None
+    owner_id: int | None = None
+    owner_name: str | None = None
+    vendor_gstins: list[str] | None = None
+
+
+@router.get(
+    "/gstin-check",
+    response_model=GstinCheckOut,
+    summary="Is this bill's GSTIN one of the chosen vendor's GSTINs in the vendor master?",
+    description=(
+        "status: match (the GSTIN is one of the vendor's - its own GSTIN or an active GST "
+        "registration), other_vendor (it belongs to another vendor: owner_id / owner_name), "
+        "not_in_master (no vendor has it), registered_to (no vendor chosen; owner_* says "
+        "whose it is), invalid, no_gstin. The same check runs at submit as a warning."
+    ),
+)
+def gstin_check(
+    gstin: str = Query("", max_length=20),
+    vendor_id: int | None = Query(None),
+    _: Principal = Depends(require("expense.read")),  # approvers see it on each line too
+    db: Session = Depends(get_db),
+) -> GstinCheckOut:
+    return GstinCheckOut(**vars(vendor_gstin_check.check(db, gstin, vendor_id)))
 
 
 @router.get(

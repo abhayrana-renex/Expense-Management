@@ -7,6 +7,7 @@ import type { BillRead, ExtractedField, GstRate, InvoiceCheck, MasterRow } from 
 import { PREVIEWABLE } from "../api/types";
 import { FileChip } from "./BillType";
 import { inr, percentOf, sumMoney, today } from "../lib/format";
+import { GstinMasterNote, isMismatch, useGstinCheck } from "../lib/gstinCheck";
 
 export interface Line {
   key: string;
@@ -298,6 +299,8 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
       latest.current.onChange({ supplier_msme: vendorMsme ? "yes" : "no" });
     }
   }, [vendorMsme, line.vendor_id]);
+  // The bill's GSTIN against the chosen vendor's GSTINs in the vendor master (server check).
+  const gstinCheck = useGstinCheck(line.supplier_gstin, line.vendor_id);
   if (line.reading === "pending") {
     return (
       <div className="line fade-in">
@@ -310,11 +313,16 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
   const read = !!line.fields;
   const total = sumMoney([line.taxable_amount, line.cgst_amount, line.sgst_amount, line.igst_amount]);
   const vendorMatch = line.fields?.vendor_id;
-  // Vendor master check, shown on the GSTIN and Vendor fields: green once the line has a
-  // vendor from the master (matched from the bill's GSTIN, or picked); red while the bill
-  // names a supplier that is not matched yet.
-  const master = vendorRow ? "is-matched"
+  // Vendor master check on the GSTIN and Vendor fields. Green only when the bill's GSTIN is
+  // one of the chosen vendor's GSTINs in the master (or the bill has no GSTIN and a master
+  // vendor is chosen); red when it is not, or when no vendor is chosen yet.
+  const gstMismatch = isMismatch(gstinCheck);
+  const gstinClass = !line.supplier_gstin ? ""
+    : gstinCheck?.status === "match" ? "is-matched" : gstMismatch ? "is-unmatched" : "";
+  const master = vendorRow ? (gstMismatch ? "is-unmatched" : "is-matched")
     : line.supplier_gstin || line.supplier_name ? "is-unmatched" : "";
+  const owner = gstinCheck?.status !== "match" && gstinCheck?.owner_id
+    ? vendors.find((v) => v.id === gstinCheck.owner_id) : undefined;
   // Vendors the reader found for this bill (same name, brand, first name, relationship no.):
   // listed first in the vendor dropdown. Only Active vendors still in the list are shown.
   const suggestedIds = new Set(
@@ -344,9 +352,16 @@ export function BillLine({ line, index, vendors, rates, canRemove, onChange, onR
           <input className="input" value={line.supplier_name} maxLength={200}
             onChange={(e) => onChange({ supplier_name: e.target.value })} /></LField>
         <LField line={line} name="supplier_gstin" label="Supplier GSTIN">
-          <input className={`input ${master}`} value={line.supplier_gstin} maxLength={15}
+          <input className={`input ${gstinClass}`} value={line.supplier_gstin} maxLength={15}
             aria-invalid={line.supplier_gstin !== "" && !GSTIN_RE.test(line.supplier_gstin)}
-            onChange={(e) => onChange({ supplier_gstin: e.target.value.toUpperCase().trim() })} /></LField>
+            onChange={(e) => onChange({ supplier_gstin: e.target.value.toUpperCase().trim() })} />
+          <GstinMasterNote check={gstinCheck} />
+          {owner && String(owner.id) !== line.vendor_id && (
+            <button type="button" className="btn btn-ghost btn-sm gstin-use"
+              onClick={() => onChange({ vendor_id: String(owner.id),
+                supplier_msme: owner.is_msme ? "yes" : "no" })}>
+              Use {owner.name}</button>)}
+        </LField>
         <LField line={line} name="vendor_id" label="Vendor">
           <Select className={`select ${master}`} value={line.vendor_id}
             onChange={(e) => {

@@ -204,6 +204,15 @@ select.select:disabled { background-color: var(--grey-50); cursor: not-allowed; 
   box-shadow: var(--focus); }
 .input.num { text-align: right; font-variant-numeric: tabular-nums; }
 .input[aria-invalid="true"], .select[aria-invalid="true"] { border-color: var(--red-600); }
+/* GSTIN vs vendor master: one short line under the GSTIN (same words on the expense page). */
+.gstin-note { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm);
+  font-weight: 500; margin-top: 3px; }
+.gstin-note svg { flex: none; }
+.gstin-note.ok { color: var(--green-600); }
+.gstin-note.bad { color: var(--red-600); }
+.gstin-use { align-self: flex-start; padding-left: 0; margin-top: 2px; color: var(--brand-600);
+  font-weight: 600; }
+.gstin-use:hover { background: none; text-decoration: underline; }
 /* Vendor master check on a bill line: green = vendor from the master, red = not matched yet. */
 .input.is-matched, .select.is-matched { border-color: var(--green-600);
   box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14); }

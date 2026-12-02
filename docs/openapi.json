@@ -4527,6 +4527,71 @@
         "title": "GstUpdate",
         "type": "object"
       },
+      "GstinCheckOut": {
+        "properties": {
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "vendor_gstins": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Gstins"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "GstinCheckOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7829,6 +7894,92 @@
         "summary": "Refresh tokens",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/bills/gstin-check": {
+      "get": {
+        "description": "status: match (the GSTIN is one of the vendor's - its own GSTIN or an active GST registration), other_vendor (it belongs to another vendor: owner_id / owner_name), not_in_master (no vendor has it), registered_to (no vendor chosen; owner_* says whose it is), invalid, no_gstin. The same check runs at submit as a warning.",
+        "operationId": "gstin_check_api_bills_gstin_check_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "gstin",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 20,
+              "title": "Gstin",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vendor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vendor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GstinCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden or password change required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Is this bill's GSTIN one of the chosen vendor's GSTINs in the vendor master?",
+        "tags": [
+          "Bill reader"
         ]
       }
     },

@@ -444,3 +444,75 @@ def test_list_create_missing_dry_run_creates_nothing(db, tmp_path):
     assert dry[0] == "2 new FAR vendors created from the list, 0 not created"
     assert dry[-1] == "DRY RUN (nothing saved; add --apply)"
     assert db.execute(select(Partner).where(Partner.name == "Nova Office Supplies")).first() is None
+
+
+# ---------- assurance at expense time: bill GSTIN vs the vendor master ----------
+
+
+def _check(api, gstin, vendor_id=None, user="user1"):
+    params = {"gstin": gstin, **({"vendor_id": vendor_id} if vendor_id else {})}
+    r = api.get(user, "/api/bills/gstin-check", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_gstin_check_answers_every_case(api, registered):
+    pune = registered["Skyfone-Pune-7012345678"].id
+    company = registered["Skyfone"].id
+    ok = _check(api, HARYANA, company)
+    assert (ok["status"], ok["message"]) == ("match", "GSTIN matches the vendor master")
+    assert ok["vendor_gstins"] == sorted([HARYANA, DELHI, MAHARASHTRA, RAJASTHAN])
+    other = _check(api, HARYANA, pune)  # Skyfone's GSTIN, but the Pune account was chosen
+    assert (other["status"], other["owner_id"]) == ("other_vendor", company)
+    assert other["message"] == "GSTIN is registered to Skyfone, not this vendor"
+    unknown = _check(api, KARNATAKA, company)
+    assert (unknown["status"], unknown["message"]) == (
+        "not_in_master",
+        "GSTIN is not in the vendor master for Skyfone",
+    )
+    whose = _check(api, DELHI)  # no vendor chosen yet
+    assert (whose["status"], whose["owner_name"]) == ("registered_to", "Skyfone")
+    assert _check(api, BAD, company)["status"] == "invalid"
+    assert _check(api, "", company)["status"] == "no_gstin"
+    # Approvers (who read expenses) may ask too; nobody unauthenticated.
+    assert _check(api, HARYANA, company, user="approver1")["status"] == "match"
+    assert api.c.get("/api/bills/gstin-check", params={"gstin": HARYANA}).status_code == 401
+
+
+def test_submit_warns_when_the_bill_gstin_is_not_the_vendors(api, registered):
+    company = registered["Skyfone"].id
+    head = api.lookup("user1", "expense-types", "OFFICE")
+
+    def claim(gstin):
+        body = {
+            "expense_type_id": head,
+            "items": [
+                {
+                    "expense_date": "2026-10-01",
+                    "description": "Bill",
+                    "taxable_amount": "100.00",
+                    "bill_number": f"G-{gstin[-4:]}-{len(gstin)}",
+                    "vendor_id": company,
+                    "supplier_gstin": gstin,
+                }
+            ],
+        }
+        r = api.post("user1", "/api/expenses", json=body)
+        assert r.status_code == 201, r.text
+        return api.post("user1", f"/api/expenses/{r.json()['id']}/validate").json()["issues"]
+
+    def gst_issues(issues):
+        return [
+            (i["code"], i["severity"], i["message"])
+            for i in issues
+            if i["code"] == "GSTIN_NOT_IN_VENDOR_MASTER"
+        ]
+
+    assert gst_issues(claim(HARYANA)) == []  # the vendor's own GSTIN: nothing to say
+    assert gst_issues(claim(KARNATAKA)) == [
+        (
+            "GSTIN_NOT_IN_VENDOR_MASTER",
+            "WARN",
+            f"Line 1: GSTIN is not in the vendor master for Skyfone ({KARNATAKA})",
+        )
+    ]

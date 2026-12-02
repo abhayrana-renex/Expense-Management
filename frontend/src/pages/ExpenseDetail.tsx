@@ -17,6 +17,12 @@ import { Tracker } from "../components/Tracker";
 import { Avatar, ErrorAlert, Field, Modal, PageHead, Skeleton, StatusPill,
   useToast } from "../components/ui";
 import { date, dateTime, inr, periodLength, sumMoney, today } from "../lib/format";
+import { GstinMasterNote, useGstinCheck } from "../lib/gstinCheck";
+
+/** For approvers: does this line's GSTIN match the vendor master (same check as the form)? */
+function LineGstinNote({ gstin, vendorId }: { gstin?: string | null; vendorId?: number }) {
+  return <GstinMasterNote check={useGstinCheck(gstin, vendorId)} />;
+}
 
 const PAY_ACTION: Record<PaymentAction, { label: string; note?: "required" | "optional" }> = {
   schedule: { label: "Schedule payment" },
@@ -295,7 +301,8 @@ export function ExpenseDetail() {
                     <div className="cell-sub">{date(i.expense_date)}</div></td>
                   <td><div>{i.vendor?.name ?? i.supplier_name ?? "—"}
                     {i.supplier_msme && <span className="pill pill-blue" style={{ marginLeft: 6 }}>MSME</span>}</div>
-                    <div className="cell-sub">{[i.bill_number, i.supplier_gstin].filter(Boolean).join(" · ")}</div></td>
+                    <div className="cell-sub">{[i.bill_number, i.supplier_gstin].filter(Boolean).join(" · ")}</div>
+                    <LineGstinNote gstin={i.supplier_gstin} vendorId={i.vendor?.id} /></td>
                   <td>{i.documents.length === 0 ? <span className="muted small">None</span>
                     : i.documents.map((d) => (
                       <a key={d.id} href="#" className="doc-chip" style={{ marginRight: 4 }}
