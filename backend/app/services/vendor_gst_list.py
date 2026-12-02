@@ -1,14 +1,14 @@
 """Load the company's vendor GST list (PARTY_NAME, GST_NO - one row per vendor and state).
 
-* Each party is matched to its FAR vendor by name (letters and digits only), else by a near
-  identical spelling (similarity >= 0.95, and only one FAR vendor that close: "ICICl
-  Prudential" = "ICICI Prudential"; listed in the report). Any other name is reported,
-  never guessed.
+* Each party is matched to its FAR vendor by name (letters and digits only), else as the same
+  vendor written differently (see `canon`: legal form, department tags, "M/S"), else by a
+  near identical spelling (similarity >= 0.95) - always only when exactly one FAR vendor
+  fits, and listed in the report. Any other name is reported, never guessed.
 * The company's own GSTIN (COMPANY_GSTINS / COMPANY_PANS) is never given to a vendor.
 * A GSTIN belongs to one vendor (vendor_gst_registrations.gstin is unique). When several FAR
-  vendors share one - the accounts of one company ("Airtel - JAIPUR-7030844108", "Airtel -
-  Meerut-...") - the first row keeps it and the rest are reported; a bill still reaches the
-  right account through its account number or the PAN (bills/vendor_match.py).
+  vendors share one - the accounts of one company ("Telco - Jaipur-70xxxxxxxx", "Telco -
+  Meerut-70xxxxxxxx") - the first row keeps it and the rest are reported; a bill still
+  reaches the right account through its account number or the PAN (bills/vendor_match.py).
 * `release_vendor_id`: a vendor whose earlier registrations this list replaces. Its GSTINs
   that the list gives to another vendor move there; the rest are switched off. Nothing is
   deleted; every change is audited. Dry run unless `apply`.
@@ -37,6 +37,48 @@ def norm(name: object) -> str:
     return re.sub(r"[^0-9a-z]", "", str(name or "").casefold())
 
 
+# Department / purpose tags a ledger adds after the vendor's name ("-IT", "(Admin)").
+# State tags ("-GUJ", "(UP)") are kept: FAR keeps a vendor per state for some companies.
+_TAG = re.compile(
+    r"(?:\s*[-(/]\s*(?:it|admin|tech|technical|petty\s*cash|mkt|marketing|amazon|cr\.?)"
+    r"\s*\)?\s*\.?)+$",
+    re.I,
+)
+_FORMS = (
+    "privatelimited",
+    "privateltd",
+    "pvtlimited",
+    "pvtltd",
+    "limited",
+    "limites",
+    "limted",
+    "limite",
+    "ltd",
+    "llp",
+    "pvt",
+    "private",
+    "inc",
+)
+
+
+def canon(name: object) -> str:
+    """The vendor itself, without how a ledger writes it: legal form ("Private Limited" =
+    "Pvt Ltd" = "(P) Ltd"), department tags ("-IT", "(Admin)", "-Petty Cash") and "M/S".
+    "ZENTRADATASERVICESPRIVATELIMITED" == "Zentra Data Services Pvt Ltd" == "zentradataservices"."""
+    s = _TAG.sub("", str(name or ""))
+    s = re.sub(r"^\s*m\s*/\s*s\.?\s+", "", s, flags=re.I)
+    s = re.sub(r"\(\s*p\s*\)", " pvt ", s, flags=re.I)
+    s = norm(s)
+    trimmed = True
+    while trimmed:
+        trimmed = False
+        for form in _FORMS:
+            if s.endswith(form) and len(s) - len(form) >= 4:
+                s, trimmed = s[: -len(form)], True
+                break
+    return s
+
+
 def _header_key(cell: object) -> str:
     return re.sub(r"\s+", " ", str(cell or "")).strip().casefold()
 
@@ -61,7 +103,7 @@ class Plan:
     close: dict[str, str] = field(default_factory=dict)  # list name -> FAR name (spelling)
 
 
-CLOSE = 0.95  # "ICICl Prudential" = "ICICI Prudential"; 0.94 already pairs different parties
+CLOSE = 0.95  # "ACMEl Traders" = "ACMEI Traders"; 0.94 already pairs different parties
 
 
 def _close(key: str, keys: list[str]) -> str | None:
@@ -82,6 +124,22 @@ def plan(db: Session, rows: list[list[object]]) -> Plan:
         if key not in vendors or (not vendors[key].is_active and p.is_active):
             vendors[key] = p
     keys = list(vendors)
+    # The same vendor written another way: only when exactly one FAR vendor fits.
+    by_canon: dict[str, set[str]] = {}
+    for key, p in vendors.items():
+        by_canon.setdefault(canon(p.name), set()).add(key)
+    canon_keys = [c for c, ks in by_canon.items() if len(ks) == 1]
+
+    def same_vendor(name: str) -> Partner | None:
+        c = canon(name)
+        if len(by_canon.get(c, ())) == 1:
+            return vendors[next(iter(by_canon[c]))]
+        if near := _close(norm(name), keys):
+            return vendors[near]
+        if c and (near := _close(c, canon_keys)):
+            return vendors[next(iter(by_canon[near]))]
+        return None
+
     out = Plan()
     owner: dict[str, Partner] = {}
     seen: set[tuple[int, str]] = set()
@@ -103,8 +161,7 @@ def plan(db: Session, rows: list[list[object]]) -> Plan:
             out.ours.append((name, value))
             continue
         vendor = vendors.get(norm(name))
-        if vendor is None and (near := _close(norm(name), keys)):
-            vendor = vendors[near]
+        if vendor is None and (vendor := same_vendor(name)) is not None:
             out.close[name] = vendor.name
         if vendor is None:
             out.unmatched[name] += 1
@@ -234,7 +291,7 @@ def run(
         *[f"  ? no FAR vendor named: {n}" for n in sorted(p.unmatched)],
         *[f"  = {v} kept on {a}; also listed for {b}" for v, a, b in p.shared],
         *[f"  - our own GSTIN, not given to a vendor: {n} -> {v}" for n, v in p.ours],
-        *[f"  ~ matched by close spelling: {a} -> {b}" for a, b in sorted(p.close.items())],
+        *[f"  ~ same vendor, written differently: {a} -> {b}" for a, b in sorted(p.close.items())],
     ]
     if apply:
         db.commit()

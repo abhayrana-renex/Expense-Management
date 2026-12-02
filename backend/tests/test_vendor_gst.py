@@ -338,7 +338,10 @@ def test_list_matches_a_near_identical_spelling_only_when_unambiguous(db, skyfon
         select(Partner).where(Partner.name == "Brightway Stationers")
     ).scalar_one()
     assert _regs(db, brightway) == [CLOUD_DL]
-    assert "  ~ matched by close spelling: Brightway Stationerss -> Brightway Stationers" in report
+    assert (
+        "  ~ same vendor, written differently: Brightway Stationerss -> Brightway Stationers"
+        in report
+    )
     # Two FAR vendors are that close ("...Service" / "...Services"): not guessed.
     assert "  ? no FAR vendor named: Cloudnet Data Servicess" in report
 
@@ -359,3 +362,50 @@ def test_pan_never_prefills_another_states_account(db, registered, tmp_path):
     assert registered["Skyfone-Pune-7012345678"].id in [s["id"] for s in m["suggestions"]]
     acct = _match(db, KARNATAKA, "Skyfone Limited\nAccount 7098765432")
     assert acct["id"] == registered["Skyfone-Ajmer-7098765432"].id  # the number still decides
+
+
+@pytest.mark.parametrize(
+    ("listed", "far"),
+    [
+        ("ZENTRADATASERVICESPRIVATELIMITED", "Zentra Data Services Pvt Ltd"),
+        ("Bluefin Connect Solutions Private Limited", "Bluefin connect solution pvt ltd"),
+        ("Tarang Radio House (Admin)", "Tarang Radio House"),
+        ("QRX Infosolutions-IT", "QRX Infosolutions"),
+        ("Snackbay Vending India Pvt. Ltd-Petty Cash", "Snackbay Vending India Pvt.  Ltd"),
+        ("Ferox Clentech (P) Ltd", "Ferox Cleantech Pvt Ltd"),
+        ("M/S TRUEMARK BIOMETRICINDIA PRIVATE LIMITED", "Truemark Biometric India Pvt Ltd"),
+    ],
+)
+def test_list_finds_the_same_vendor_written_differently(db, tmp_path, listed, far):
+    vendor = Partner(type="Vendor", name=far, status="Active")
+    db.add(vendor)
+    db.flush()
+    vendor_gst_list.run(db, _list(tmp_path, [(listed, CLOUD_DL)]), True, None)
+    assert _regs(db, vendor) == [CLOUD_DL]
+
+
+@pytest.mark.parametrize(
+    ("listed", "far"),
+    [
+        ("Keshavam Enterprises", "Keshav Enterprises"),  # another party
+        ("Brainline Consultants Ltd.-Delhi", "Brainline Consultants Ltd.(UP)"),  # another state
+        ("DEMOPERSON-DSA-426", "Demo Person-1755-E"),  # another person / number
+        ("Ganesha Traders", "Shri Ganesha Traders"),
+    ],
+)
+def test_list_never_joins_different_vendors(db, tmp_path, listed, far):
+    vendor = Partner(type="Vendor", name=far, status="Active")
+    db.add(vendor)
+    db.flush()
+    report = vendor_gst_list.run(db, _list(tmp_path, [(listed, CLOUD_DL)]), True, None)
+    assert _regs(db, vendor) == []
+    assert f"  ? no FAR vendor named: {listed}" in report
+
+
+def test_canonical_name_is_ambiguous_when_far_has_both(db, tmp_path):
+    a = Partner(type="Vendor", name="Pixel Computers", status="Active")
+    b = Partner(type="Vendor", name="Pixel Computers-IT", status="Active")
+    db.add_all([a, b])
+    db.flush()
+    vendor_gst_list.run(db, _list(tmp_path, [("Pixel Computers (Admin)", CLOUD_DL)]), True, None)
+    assert _regs(db, a) == [] and _regs(db, b) == []
