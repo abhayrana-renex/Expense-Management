@@ -38,8 +38,34 @@ def main(argv: list[str] | None = None) -> int:
     gst_imp.add_argument("file", help="e.g. imports/airtel_gstins.xlsx (keep it in imports/)")
     gst_imp.add_argument("--vendor-id", type=int, required=True, help="FAR vendor (partner) id")
     gst_imp.add_argument("--apply", action="store_true", help="Save (default: dry run)")
+    gst_list = sub.add_parser(
+        "import-vendor-gst-list",
+        help="Load the vendor GST list (PARTY_NAME, GST_NO; .xlsx / .csv) into the vendor master",
+    )
+    gst_list.add_argument("file", help="e.g. imports/vendor_gst_list.xlsx (keep it in imports/)")
+    gst_list.add_argument(
+        "--release-vendor-id",
+        type=int,
+        default=None,
+        help="Vendor whose earlier GSTINs this list replaces (moved or switched off)",
+    )
+    gst_list.add_argument("--apply", action="store_true", help="Save (default: dry run)")
     args = parser.parse_args(argv)
 
+    if args.command == "import-vendor-gst-list":
+        from app.services import vendor_gst_list
+
+        with SessionLocal() as db:
+            try:
+                report = vendor_gst_list.run(
+                    db, Path(args.file), args.apply, _admin(db), args.release_vendor_id
+                )
+            except ValueError as err:
+                db.rollback()
+                print(err, file=sys.stderr)
+                return 1
+        print("\n".join(report))
+        return 0
     if args.command == "import-delegation":
         return _import_delegation(args)
     if args.command == "import-vendor-gst":

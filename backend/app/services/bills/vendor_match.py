@@ -271,7 +271,11 @@ def match_vendor(
                 "match": f"PAN of {hit.name} + account number",
                 "confidence": 0.95,
             }
-        return {"id": hit.id, "name": hit.name, "match": "PAN in GSTIN", "confidence": 0.93}
+        # The PAN names the company, not which of its accounts this bill is for: one account
+        # ("Airtel-surat-70...") is never pre-filled for another state's bill. The name
+        # matching below then offers the company's accounts to pick from.
+        if not extras.split_relationship(hit.name)[1]:
+            return {"id": hit.id, "name": hit.name, "match": "PAN in GSTIN", "confidence": 0.93}
     # Every name the header could hold, most prominent first (different size / colour /
     # boldness, then the rest): the first one found in the vendor list decides.
     targets: list[str] = []

@@ -140,5 +140,12 @@ state not registered yet still matches through the PAN inside the GSTIN (confide
    ```
    A GSTIN already on another vendor is reported and left there. Single edits and
    deactivation: the vendor's page, GST registrations.
-3. 2026-12-01: Airtel's 8 state GSTINs (Rajasthan, Haryana, Delhi, UP, Gujarat, MP x2,
-   Maharashtra) were loaded on vendor 883 `Airtel`.
+3. The company's full vendor GST list (columns PARTY_NAME, GST_NO; one row per vendor and
+   state) loads in one go: each party is matched to its FAR vendor by name, a GSTIN shared by
+   several accounts of one company stays on the first, names that are not FAR vendors and bad
+   GSTINs are listed. `--release-vendor-id` replaces an earlier load: its GSTINs move to the
+   vendor the list names, or are switched off.
+   ```powershell
+   .\venv\Scripts\python.exe -m app.cli import-vendor-gst-list imports\<list>.csv [--release-vendor-id <id>]
+   .\venv\Scripts\python.exe -m app.cli import-vendor-gst-list imports\<list>.csv [--release-vendor-id <id>] --apply
+   ```
