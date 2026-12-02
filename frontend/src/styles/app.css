@@ -968,3 +968,90 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: var(--ink-
 /* Delegation matrix: a section of the sheet (A. Utility Expenses ...) as a row across the table. */
 .tbl tr.group-row td { background: var(--grey-50); color: var(--ink-700); font-size: 12px;
   text-transform: uppercase; letter-spacing: .03em; padding-top: 8px; padding-bottom: 8px; }
+
+/* =====================================================================================
+   Design polish - one system for every page. Calm and precise: colour and shadow change on
+   hover, nothing moves; numbers line up; one focus ring; every row and column aligned.
+   ===================================================================================== */
+
+/* Type: Inter with tabular digits wherever numbers stack, so columns line up digit by digit. */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.num, .amount, .kpi-value, .total-box .value, .tbl td, .pill { font-variant-numeric: tabular-nums; }
+/* Expense numbers and other IDs: the app's own type, not a typewriter face. */
+.mono { font-family: inherit; font-size: inherit; font-weight: 500; letter-spacing: 0.01em;
+  color: var(--ink-900); font-variant-numeric: tabular-nums; }
+
+/* Buttons: colour, border and shadow respond - the button itself never moves. */
+.btn { transition: background 0.15s var(--ease), border-color 0.15s var(--ease),
+  color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
+.btn:active { transform: none; }
+.btn:hover:not(:disabled) { border-color: var(--ink-300); }
+.btn-primary:hover:not(:disabled) { border-color: var(--brand-700);
+  box-shadow: 0 1px 2px rgba(var(--brand-rgb), 0.25), 0 4px 10px rgba(var(--brand-rgb), 0.18); }
+.btn-primary:active:not(:disabled) { background: #07447a; border-color: #07447a; box-shadow: none; }
+.btn-ghost:hover:not(:disabled) { border-color: transparent; }
+.btn-danger:hover:not(:disabled) { border-color: #f3c3c8; }
+.btn-success:hover:not(:disabled) { border-color: #0b7550; }
+
+/* One focus ring for everything a keyboard can reach. */
+a:focus-visible, .tab:focus-visible, .nav-link:focus-visible, .ss-button:focus-visible,
+.type-card:focus-visible, .kpi-btn:focus-visible, [role="button"]:focus-visible,
+tr.clickable:focus-visible { outline: 0; box-shadow: var(--focus); border-radius: var(--r-md); }
+
+/* Fields: a quiet hover hint (never over a red / green state). */
+.input:hover:not(:focus):not(:disabled):not([aria-invalid="true"]):not(.is-matched):not(.is-unmatched),
+.select:hover:not(:focus):not(:disabled):not([aria-invalid="true"]):not(.is-matched):not(.is-unmatched),
+.textarea:hover:not(:focus):not(:disabled) { border-color: var(--ink-300); }
+.input::placeholder, .textarea::placeholder { color: var(--ink-400); }
+
+/* Navigation: the current page carries a bar; hover darkens the icon. */
+.nav-link { position: relative; }
+.nav-link:hover svg { color: var(--ink-700); }
+.nav-link.active { font-weight: 600; }
+.nav-link.active::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px;
+  width: 3px; border-radius: 0 3px 3px 0; background: var(--brand-600); }
+
+/* Tables: a little more air, hover on every row, a clear "open me" on clickable rows. */
+.tbl th { padding: 8px 12px; }
+.tbl td { padding: 8px 12px; }
+.tbl tbody tr:hover { background: #f8fafc; }
+.tbl tbody tr.clickable:hover { background: var(--brand-50); }
+.tbl tbody tr.clickable:hover > td:first-child { box-shadow: inset 3px 0 0 var(--brand-600); }
+.tbl tbody tr.group-row:hover { background: none; }
+.filters { gap: 8px; padding: 10px 12px; }
+.filters .filter-search { width: 280px; min-width: 280px; flex: 0 0 auto; }
+
+/* Tabs: hover previews the underline. */
+.tab { transition: color 0.15s var(--ease), border-color 0.15s var(--ease); }
+.tab:hover:not(.active) { border-bottom-color: var(--line-strong); }
+
+/* Cards a person clicks: they lift with shadow, never position. */
+.kpi-btn, .type-card { transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease),
+  background 0.15s var(--ease); }
+.type-card:hover:not(.on) { box-shadow: var(--shadow-sm); }
+
+/* Links: underline on hover, at a readable distance. */
+a:hover { text-underline-offset: 3px; }
+
+/* Pills: one height everywhere so status columns line up. */
+.pill { height: 22px; padding: 0 9px; }
+
+/* Expense page: vendor column wide enough for the name; GSTIN check as a compact badge. */
+.tbl th.col-vendor { min-width: 170px; }
+/* Two-column pages: the main column may shrink; wide tables scroll inside their card. */
+.split > * { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.split > * > * { min-width: 0; }
+.gstin-badge { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; height: 20px;
+  padding: 0 7px; border-radius: var(--r-pill); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.gstin-badge.ok { background: var(--green-50); color: var(--green-600); }
+.gstin-badge.bad { background: var(--red-50); color: var(--red-600); }
+
+/* Scrollbars: present but quiet. */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+/* Expense page line items: fit the main column - long text clips, full text on hover. */
+.line-items .clip { max-width: 165px; }
+.line-items .doc-chip { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-items th, .line-items td { padding-left: 10px; padding-right: 10px; }
+.line-items .doc-chip { display: inline-flex; align-items: center; gap: 5px; }
+.line-items .doc-chip svg { flex: none; }
+@media (max-width: 600px) { .tbl th, .tbl td { padding: 7px 8px; } }

@@ -21,7 +21,7 @@ import { GstinMasterNote, useGstinCheck } from "../lib/gstinCheck";
 
 /** For approvers: does this line's GSTIN match the vendor master (same check as the form)? */
 function LineGstinNote({ gstin, vendorId }: { gstin?: string | null; vendorId?: number }) {
-  return <GstinMasterNote check={useGstinCheck(gstin, vendorId)} />;
+  return <GstinMasterNote compact check={useGstinCheck(gstin, vendorId)} />;
 }
 
 const PAY_ACTION: Record<PaymentAction, { label: string; note?: "required" | "optional" }> = {
@@ -290,8 +290,8 @@ export function ExpenseDetail() {
           <div className="card">
             <div className="card-head"><h3>Line items</h3><span className="sub">
               {e.items.length} {e.items.length === 1 ? "line" : "lines"}</span></div>
-            <div className="table-wrap"><table className="tbl">
-              <thead><tr><th>#</th><th>Description</th><th>Vendor / bill</th><th>Bill</th>
+            <div className="table-wrap"><table className="tbl line-items">
+              <thead><tr><th>#</th><th>Description</th><th className="col-vendor">Vendor / bill</th><th>Bill</th>
                 <th className="num">Amount</th><th className="num">GST</th>
                 <th className="num">Total</th></tr></thead>
               <tbody>{e.items.map((i) => (
@@ -305,7 +305,7 @@ export function ExpenseDetail() {
                     <LineGstinNote gstin={i.supplier_gstin} vendorId={i.vendor?.id} /></td>
                   <td>{i.documents.length === 0 ? <span className="muted small">None</span>
                     : i.documents.map((d) => (
-                      <a key={d.id} href="#" className="doc-chip" style={{ marginRight: 4 }}
+                      <a key={d.id} href="#" className="doc-chip" style={{ marginRight: 4 }} title={d.original_filename}
                         onClick={(ev) => { ev.preventDefault(); api.openDocument(d.id); }}>
                         <FileText size={14} color="var(--red-600)" />{d.original_filename}</a>
                     ))}</td>

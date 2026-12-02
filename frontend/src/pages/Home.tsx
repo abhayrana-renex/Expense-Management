@@ -35,15 +35,6 @@ function SpendLegend() {
   );
 }
 
-function SpendNote() {
-  return (
-    <p className="small muted" style={{ margin: "0 0 10px" }}>
-      <strong>Submitted</strong> (full bar): everything claimed and sent for approval.{" "}
-      <strong>Approved</strong> (dark part): how much of that is fully approved. The light part is
-      not yet approved. Hover a bar for the amounts.
-    </p>
-  );
-}
 
 const spendTip = (label: string, amount: string, approved: string) =>
   `${label}: ${inr(amount)} submitted · ${inr(approved)} approved · `
@@ -186,8 +177,7 @@ export function Home() {
   return (
     <>
       <PageHead title={`${greet}, ${first}`} subtitle="Here's what needs your attention today."
-        actions={can("expense.create") && <button className="btn btn-primary"
-          onClick={() => navigate("/expenses/new")}><Plus size={16} />New expense</button>} />
+        />
 
       <div className="grid grid-4" style={{ marginBottom: 12 }}>
         {approver && <Kpi label="Awaiting your approval" tone="brand"
@@ -220,11 +210,11 @@ export function Home() {
               : dash.data?.scope === "OWN" ? "Your expenses" : "Your scope"}>6 months</span>
             <span className="spacer" />
             <SpendLegend /></div>
-          <div className="card-body"><SpendNote />{dash.isLoading ? <Skeleton rows={4} />
+          <div className="card-body">{dash.isLoading ? <Skeleton rows={4} />
             : <MonthBars data={dash.data?.series.by_month ?? []} />}</div>
         </div>}
         {showSpend && <div className="card">
-          <div className="card-head"><h3>Top categories</h3></div>
+          <div className="card-head"><h3>Top expense heads</h3></div>
           <div className="card-body" style={{ display: "grid", gap: 10, alignContent: "start" }}>
             {cats.length === 0 && <span className="muted small">No data yet.</span>}
             {cats.slice(0, 6).map((c) => (
@@ -269,7 +259,7 @@ export function Home() {
 function ExpenseMiniList({ rows, showOwner }: { rows: ExpenseSummary[]; showOwner?: boolean }) {
   const navigate = useNavigate();
   return (
-    <table className="tbl"><tbody>
+    <div className="table-wrap"><table className="tbl"><tbody>
       {rows.map((e) => (
         <tr key={e.id} className="clickable" onClick={() => navigate(`/expenses/${e.id}`)}>
           <td>
@@ -286,6 +276,6 @@ function ExpenseMiniList({ rows, showOwner }: { rows: ExpenseSummary[]; showOwne
           <td className="num amount">{inr(e.total_amount)}</td>
         </tr>
       ))}
-    </tbody></table>
+    </tbody></table></div>
   );
 }

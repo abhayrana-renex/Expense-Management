@@ -36,10 +36,19 @@ export function useGstinCheck(gstin: string | null | undefined, vendorId: string
 export const isMismatch = (c?: GstinCheck) =>
   !!c && ["other_vendor", "not_in_master", "registered_to", "invalid"].includes(c.status);
 
-/** One short line: green tick when the GSTIN matches the vendor master, red cross otherwise. */
-export function GstinMasterNote({ check }: { check?: GstinCheck }) {
+/** One short line: green tick when the GSTIN matches the vendor master, red cross otherwise.
+ *  `compact` (tables): a small badge; the full sentence shows on hover. */
+export function GstinMasterNote({ check, compact = false }: { check?: GstinCheck; compact?: boolean }) {
   if (!check || check.status === "no_gstin") return null;
   const ok = check.status === "match";
+  if (compact) {
+    return (
+      <span className={`gstin-badge ${ok ? "ok" : "bad"}`} title={check.message} role="status">
+        {ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+        {ok ? "GSTIN verified" : "GSTIN not matched"}
+      </span>
+    );
+  }
   return (
     <span className={`gstin-note ${ok ? "ok" : "bad"}`} role="status">
       {ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}{check.message}

@@ -2,7 +2,7 @@ import { Select } from "../components/Select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Download, Plus, Receipt } from "lucide-react";
+import { Download, Receipt } from "lucide-react";
 import { api } from "../api/client";
 import type { ExpenseSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -55,8 +55,7 @@ export function Expenses() {
       <PageHead title="Expenses" subtitle="Track claims from draft to reimbursement."
         actions={can("expense.create") && <><button className="btn" title="Your paid claims with UTR (Excel)"
           onClick={() => api.download("/payments/paid-export")}><Download size={15} />Paid list</button>
-          <button className="btn btn-primary"
-          onClick={() => navigate("/expenses/new")}><Plus size={16} />New expense</button></>} />
+          </>} />
       <div className="card">
         <div className="tabs">
           {TABS.map(([value, label]) => (
@@ -72,7 +71,7 @@ export function Expenses() {
           </Select>
         </div>
         <div className="filters">
-          <input className="input" placeholder="Search expense no. or vendor" defaultValue={q}
+          <input className="input filter-search" placeholder="Search expense no. or vendor" defaultValue={q}
             onKeyDown={(e) => e.key === "Enter" && set("q", e.currentTarget.value)} />
           <Select className="select" value={typeId} onChange={(e) => { setTypeId(e.target.value);
             setPage(1); }} aria-label="Expense type">
